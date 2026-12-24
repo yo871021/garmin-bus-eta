@@ -373,7 +373,7 @@ def test_constants_and_strings() -> None:
     assert "hasActiveSession" in sync
     # QR path: only the 6-char code — no second status line under the square.
     qr_paint = re.search(
-        r"private function paintQr\(.*?^    \}",
+        r"(?:private|hidden) function paintQr\(.*?^    \}",
         sync_paint,
         re.S | re.M,
     )
@@ -600,6 +600,85 @@ def test_constants_and_strings() -> None:
     print("PASS constants/strings/resources/wiring")
 
 
+def iter_module_bodies(text: str):
+    """Yield (module_name, body) for each top-level Monkey C module block."""
+    i = 0
+    while True:
+        m = re.search(r"\bmodule\s+(\w+)\s*\{", text[i:])
+        if not m:
+            return
+        name = m.group(1)
+        brace_start = i + m.end() - 1
+        depth = 0
+        j = brace_start
+        while j < len(text):
+            ch = text[j]
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    yield name, text[brace_start + 1 : j]
+                    i = j + 1
+                    break
+            j += 1
+        else:
+            return
+
+
+def strip_nested_class_bodies(body: str) -> str:
+    """Remove nested class { ... } blocks so class-private members are ignored."""
+    out = []
+    i = 0
+    while i < len(body):
+        m = re.search(r"\bclass\s+\w+[^{]*\{", body[i:])
+        if not m:
+            out.append(body[i:])
+            break
+        out.append(body[i : i + m.start()])
+        brace_start = i + m.end() - 1
+        depth = 0
+        j = brace_start
+        while j < len(body):
+            if body[j] == "{":
+                depth += 1
+            elif body[j] == "}":
+                depth -= 1
+                if depth == 0:
+                    i = j + 1
+                    break
+            j += 1
+        else:
+            break
+    return "".join(out)
+
+
+def test_no_private_in_modules() -> None:
+    """monkeyc: `private` is only valid inside class; modules must use `hidden`."""
+    violations: list[str] = []
+    for mc_path in sorted((ROOT / "source").glob("*.mc")):
+        text = mc_path.read_text()
+        for mod_name, body in iter_module_bodies(text):
+            scan = strip_nested_class_bodies(body)
+            for lineno, line in enumerate(scan.splitlines(), 1):
+                if re.search(r"\bprivate\s+(?:function|var)\b", line):
+                    violations.append(f"{mc_path.name} module {mod_name}: {line.strip()}")
+    assert not violations, "module-scope private is illegal in Monkey C:\n" + "\n".join(
+        violations
+    )
+    # Known helpers must stay hidden (not private).
+    for rel, needle in (
+        ("source/FavoriteStorage.mc", "hidden function loadDictArray"),
+        ("source/RouteEtaModel.mc", "hidden function indexBusesBySeq"),
+        ("source/RouteEtaModel.mc", "hidden function stopSubLabel"),
+        ("source/SyncQrPainter.mc", "hidden function paintFallback"),
+        ("source/SyncQrPainter.mc", "hidden function paintQr"),
+    ):
+        text = (ROOT / rel).read_text()
+        assert needle in text, f"missing {needle!r} in {rel}"
+    print("PASS no module-scope private (use hidden)")
+
+
 def main() -> int:
     test_integer_inscribed_square()
     test_qr_rows_roundtrip()
@@ -607,6 +686,7 @@ def main() -> int:
     test_route_filter()
     test_poll_backoff()
     test_constants_and_strings()
+    test_no_private_in_modules()
     print("ALL CHECKS PASSED")
     return 0
 
