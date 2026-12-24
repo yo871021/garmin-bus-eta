@@ -54,11 +54,15 @@ class BusEtaApi {
         );
     }
 
-    //! Watch heartbeat: ?client=watch refreshes watchLastSeenAt on the backend.
-    function fetchSyncSession(code as String, callback as ApiCallback) as Void {
+    //! Watch heartbeat + conditional poll:
+    //! ?client=watch refreshes watchLastSeenAt; sinceVersion enables HTTP 304 when unchanged.
+    function fetchSyncSession(code as String, sinceVersion as Number, callback as ApiCallback) as Void {
         beginRequest(callback);
         var url = BusEtaConstants.API_BASE + "/api/v1/sync/sessions/" + code;
-        var params = { "client" => "watch" } as Dictionary;
+        var params = {
+            "client" => "watch",
+            "sinceVersion" => sinceVersion,
+        } as Dictionary;
         Communications.makeWebRequest(url, params, _jsonGetOptions, method(:onResponse));
     }
 

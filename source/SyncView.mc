@@ -3,12 +3,13 @@ import Toybox.Lang;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
+//! Sync session lifecycle + polling. Painting → SyncQrPainter; input → SyncDelegate.
 class SyncView extends WatchUi.View {
 
     private var _code as String or Null = null;
     private var _status as String;
     private var _api as BusEtaApi or Null = null;
-    private var _timer as Timer.Timer or Null = null;
+    private var _pollBackoff as PollBackoff;
     private var _retryTimer as Timer.Timer or Null = null;
     private var _polling as Boolean = false;
     private var _lastAppliedVersion as Number = 0;
@@ -21,6 +22,10 @@ class SyncView extends WatchUi.View {
         View.initialize();
         _status = WatchUi.loadResource(Rez.Strings.loading) as String;
         _api = new BusEtaApi();
+        _pollBackoff = new PollBackoff(
+            BusEtaConstants.SYNC_POLL_MS,
+            BusEtaConstants.SYNC_POLL_CAP_MS
+        );
     }
 
     function onShow() as Void {
@@ -146,7 +151,8 @@ class SyncView extends WatchUi.View {
             return;
         }
         _polling = true;
-        _api.fetchSyncSession(_code as String, method(:onFetchResponse));
+        // Conditional poll: backend returns 304 when version has not advanced.
+        _api.fetchSyncSession(_code as String, _lastAppliedVersion, method(:onFetchResponse));
     }
 
     function onFetchResponse(code as Number, data as Lang.Object?) as Void {
@@ -154,10 +160,21 @@ class SyncView extends WatchUi.View {
         if (!_isActive) {
             return;
         }
-        if (code != 200 || !(data instanceof Dictionary)) {
-            WatchUi.requestUpdate();
+        // 304 Not Modified = successful no-change heartbeat: reset backoff, no storage write.
+        if (code == 304) {
+            _pollBackoff.onSuccess();
+            scheduleNextPoll();
             return;
         }
+        if (code != 200 || !(data instanceof Dictionary)) {
+            if (PollBackoff.isTransientFailure(code)) {
+                _pollBackoff.onFailure();
+            }
+            WatchUi.requestUpdate();
+            scheduleNextPoll();
+            return;
+        }
+        _pollBackoff.onSuccess();
         var dict = data as Dictionary;
         var status = JsonUtil.statusFromResponse(dict);
         var version = JsonUtil.versionFromResponse(dict);
@@ -179,6 +196,7 @@ class SyncView extends WatchUi.View {
         }
 
         WatchUi.requestUpdate();
+        scheduleNextPoll();
     }
 
     private function shouldApplySync(status as String?, version as Number?, payload as Dictionary?) as Boolean {
@@ -201,20 +219,25 @@ class SyncView extends WatchUi.View {
 
     //! First poll fires after SYNC_POLL_MS — do not call pollOnce() here so
     //! onCreateResponse can finish and onUpdate can paint the QR immediately.
+    //! Subsequent polls are one-shot-scheduled from onFetchResponse (backoff-aware).
     private function startPolling() as Void {
         if (!_isActive) {
             return;
         }
         stopPolling();
-        _timer = new Timer.Timer();
-        _timer.start(method(:pollOnce), BusEtaConstants.SYNC_POLL_MS, true);
+        _pollBackoff.reset();
+        scheduleNextPoll();
+    }
+
+    private function scheduleNextPoll() as Void {
+        if (!_isActive) {
+            return;
+        }
+        _pollBackoff.schedule(method(:pollOnce));
     }
 
     private function stopPolling() as Void {
-        if (_timer != null) {
-            _timer.stop();
-            _timer = null;
-        }
+        _pollBackoff.stop();
         _polling = false;
     }
 
@@ -226,159 +249,6 @@ class SyncView extends WatchUi.View {
     }
 
     function onUpdate(dc as Dc) as Void {
-        var w = dc.getWidth();
-        var h = dc.getHeight();
-
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
-        dc.clear();
-
-        var codeLabel = _code;
-        var codeLen = codeLabel != null ? (codeLabel as String).length() : 0;
-
-        if (_qrRows == null) {
-            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            if (codeLen >= 6) {
-                // qrRows absent/invalid: show the 6-char code for manual entry.
-                dc.drawText(
-                    w / 2,
-                    h / 2 - 14,
-                    Graphics.FONT_MEDIUM,
-                    codeLabel as String,
-                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
-                );
-                dc.drawText(
-                    w / 2,
-                    h / 2 + 18,
-                    Graphics.FONT_XTINY,
-                    _status,
-                    Graphics.TEXT_JUSTIFY_CENTER
-                );
-            } else {
-                dc.drawText(
-                    w / 2,
-                    h / 2,
-                    Graphics.FONT_SMALL,
-                    _status,
-                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
-                );
-                if (_awaitingManualRetry) {
-                    var hint = WatchUi.loadResource(Rez.Strings.sync_retry_hint) as String;
-                    dc.drawText(
-                        w / 2,
-                        h / 2 + 28,
-                        Graphics.FONT_XTINY,
-                        hint,
-                        Graphics.TEXT_JUSTIFY_CENTER
-                    );
-                }
-            }
-            return;
-        }
-
-        var rows = _qrRows as Array<String>;
-        var modules = rows.size();
-        var quiet = BusEtaConstants.QR_QUIET_ZONE;
-        var layout = QrLayout.compute(w, h, modules, quiet, 40);
-        var modulePx = layout[0] as Number;
-        var qrPx = layout[1] as Number;
-        var originX = layout[2] as Number;
-        var originY = layout[3] as Number;
-        var labelY = layout[4] as Number;
-
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_WHITE);
-        dc.fillRectangle(originX, originY, qrPx, qrPx);
-
-        // Merge horizontal runs of dark modules ('1') into fewer fillRectangle calls.
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
-        for (var r = 0; r < modules; r += 1) {
-            var row = rows[r] as String;
-            var chars = row.toCharArray();
-            var y = originY + (r + quiet) * modulePx;
-            var c = 0;
-            while (c < modules) {
-                if (chars[c] != '1') {
-                    c += 1;
-                    continue;
-                }
-                var runStart = c;
-                c += 1;
-                while (c < modules && chars[c] == '1') {
-                    c += 1;
-                }
-                dc.fillRectangle(
-                    originX + (runStart + quiet) * modulePx,
-                    y,
-                    (c - runStart) * modulePx,
-                    modulePx
-                );
-            }
-        }
-
-        // QR path: only the 6-char code under the square (no status line).
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        if (codeLen >= 6 && labelY + 16 < h) {
-            dc.drawText(
-                w / 2,
-                labelY,
-                Graphics.FONT_TINY,
-                codeLabel as String,
-                Graphics.TEXT_JUSTIFY_CENTER
-            );
-        }
-    }
-}
-
-class SyncDelegate extends WatchUi.BehaviorDelegate {
-
-    private var _view as SyncView;
-
-    function initialize(view as SyncView) {
-        BehaviorDelegate.initialize();
-        _view = view;
-    }
-
-    function onBack() as Boolean {
-        if (_view.hasActiveSession()) {
-            var dialog = new WatchUi.Confirmation(
-                WatchUi.loadResource(Rez.Strings.sync_confirm_done) as String
-            );
-            WatchUi.pushView(
-                dialog,
-                new SyncExitConfirmDelegate(_view),
-                WatchUi.SLIDE_IMMEDIATE
-            );
-            return true;
-        }
-        WatchUi.popView(WatchUi.SLIDE_RIGHT);
-        return true;
-    }
-
-    //! START / SELECT: retry session creation after network / cold-start failure.
-    function onSelect() as Boolean {
-        _view.startSession();
-        return true;
-    }
-}
-
-class SyncExitConfirmDelegate extends WatchUi.ConfirmationDelegate {
-
-    private var _view as SyncView;
-
-    function initialize(view as SyncView) {
-        ConfirmationDelegate.initialize();
-        _view = view;
-    }
-
-    function onResponse(response as WatchUi.Confirm) as Boolean {
-        // Pop the Confirmation first so SyncView is top again.
-        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
-        if (response == WatchUi.CONFIRM_NO) {
-            // Stay on QR screen — SyncView.onShow resumes polling.
-            return true;
-        }
-        if (response == WatchUi.CONFIRM_YES) {
-            _view.closeSessionAndExit();
-        }
-        return true;
+        SyncQrPainter.paint(dc, _code, _status, _qrRows, _awaitingManualRetry);
     }
 }

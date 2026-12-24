@@ -7,7 +7,7 @@
         entry="bus_etaApp"
         launcherIcon="@Drawables.LauncherIcon"
         minApiLevel="4.2.0"
-        version="0.2.4">
+        version="0.2.5">
         <iq:products>
             <iq:product id="descentmk343mm"/>
             <iq:product id="descentmk351mm"/>

@@ -259,9 +259,48 @@ def test_route_filter() -> None:
     print(f"PASS route filter ({len(cases)} cases + UID heuristic)")
 
 
+def poll_backoff_next(delay_ms: int, base_ms: int, cap_ms: int) -> int:
+    """Mirror of PollBackoff.onFailure doubling."""
+    next_ms = delay_ms * 2
+    if next_ms > cap_ms:
+        next_ms = cap_ms
+    if next_ms < base_ms:
+        next_ms = base_ms
+    return next_ms
+
+
+def test_poll_backoff() -> None:
+    # Route ETA: 10s → 20s → 40s (cap 40s)
+    d = 10000
+    seq = [d]
+    for _ in range(4):
+        d = poll_backoff_next(d, 10000, 40000)
+        seq.append(d)
+    assert seq == [10000, 20000, 40000, 40000, 40000], seq
+
+    # QR sync: 3s → 6s → 12s → 24s (cap 24s)
+    d = 3000
+    seq = [d]
+    for _ in range(5):
+        d = poll_backoff_next(d, 3000, 24000)
+        seq.append(d)
+    assert seq == [3000, 6000, 12000, 24000, 24000, 24000], seq
+
+    backoff_src = (ROOT / "source" / "PollBackoff.mc").read_text()
+    assert "class PollBackoff" in backoff_src
+    assert "_delayMs * 2" in backoff_src
+    assert "isTransientFailure" in backoff_src
+    assert "code <= 0 || code >= 500" in backoff_src
+    assert "_timer.start(callback, _delayMs, false)" in backoff_src
+    print("PASS poll backoff (route 10→20→40, sync 3→6→12→24)")
+
+
 def test_constants_and_strings() -> None:
     constants = (ROOT / "source" / "Constants.mc").read_text()
     assert "AUTO_REFRESH_MS = 10000" in constants
+    assert "AUTO_REFRESH_CAP_MS = 40000" in constants
+    assert "SYNC_POLL_MS = 3000" in constants
+    assert "SYNC_POLL_CAP_MS = 24000" in constants
     assert "WEB_BASE = \"https://icy-desert-09000fd00.8.azurestaticapps.net\"" in constants
     assert "ID_SEARCH_ROUTE" not in constants
     assert "QR_QUIET_ZONE = 4" in constants
@@ -273,7 +312,9 @@ def test_constants_and_strings() -> None:
     assert "favoriteRoutes" not in constants
 
     manifest = (ROOT / "manifest.xml").read_text()
-    assert 'version="0.2.4"' in manifest
+    assert 'version="0.2.5"' in manifest
+    assert "da896f17-c52e-426a-8e20-ac45c2ddb99f" in manifest
+    assert "descentmk343mm" in manifest and "descentmk351mm" in manifest
 
     eng = (ROOT / "resources" / "strings" / "strings.xml").read_text()
     zht = (ROOT / "resources-zht" / "strings" / "strings.xml").read_text()
@@ -305,37 +346,42 @@ def test_constants_and_strings() -> None:
 
     home_delegate = (ROOT / "source" / "HomeMenuDelegate.mc").read_text()
     assert "private var _menu" not in home_delegate
+    for item_id in ("ID_FAV_STOPS", "ID_FAV_ROUTES", "ID_NEARBY", "ID_SETTINGS"):
+        assert item_id in home_delegate
 
     sync = (ROOT / "source" / "SyncView.mc").read_text()
+    sync_delegate = (ROOT / "source" / "SyncDelegate.mc").read_text()
+    sync_paint = (ROOT / "source" / "SyncQrPainter.mc").read_text()
     assert "_isActive" in sync
     assert "_qrRows" in sync
-    assert "QrLayout.compute" in sync
+    assert "SyncQrPainter.paint" in sync
+    assert "QrLayout.compute" in sync_paint
     assert "qrRowsFromResponse" in sync
-    assert "QrEncoder" not in sync
+    assert "QrEncoder" not in sync and "QrEncoder" not in sync_paint
     assert "onCreateRetry" in sync
     assert "sync_waking" in sync
-    assert "onSelect" in sync
-    assert "fillRectangle" in sync
-    assert "toCharArray" in sync
+    assert "onSelect" in sync_delegate
+    assert "fillRectangle" in sync_paint
+    assert "toCharArray" in sync_paint
     # Exit confirmation: ❌ stay / ✅ DELETE then pop.
-    assert "WatchUi.Confirmation" in sync
-    assert "CONFIRM_YES" in sync
-    assert "CONFIRM_NO" in sync
-    assert "sync_confirm_done" in sync
+    assert "WatchUi.Confirmation" in sync_delegate
+    assert "CONFIRM_YES" in sync_delegate
+    assert "CONFIRM_NO" in sync_delegate
+    assert "sync_confirm_done" in sync_delegate
     assert "closeSessionAndExit" in sync
     assert "closeSyncSession" in sync
     assert "hasActiveSession" in sync
-    # QR path: only the 6-char code — no second _status line under the square.
+    # QR path: only the 6-char code — no second status line under the square.
     qr_paint = re.search(
-        r"var rows = _qrRows as Array<String>;.*?^    \}",
-        sync,
+        r"private function paintQr\(.*?^    \}",
+        sync_paint,
         re.S | re.M,
     )
-    assert qr_paint is not None, "QR paint block not found"
-    assert "codeLabel" in qr_paint.group(0) or "_code" in qr_paint.group(0)
+    assert qr_paint is not None, "QR paintQr block not found in SyncQrPainter"
+    assert "codeLabel" in qr_paint.group(0)
     assert "drawText" in qr_paint.group(0)
-    assert not re.search(r"drawText\([^;]*_status", qr_paint.group(0)), (
-        "QR path must not draw _status under the code (user: only 6-char code)"
+    assert not re.search(r"drawText\([^;]*\bstatus\b", qr_paint.group(0)), (
+        "QR path must not draw status under the code (user: only 6-char code)"
     )
     assert qr_paint.group(0).count("drawText") == 1, (
         "QR path should draw exactly one label (the 6-char code)"
@@ -379,6 +425,24 @@ def test_constants_and_strings() -> None:
     ):
         assert banned not in fav_storage, f"legacy key/path still present: {banned}"
     assert '"routeFilter"' not in fav_storage
+    # routeUids: only canonical key; null/missing/[] → empty → show all (EtaText filter).
+    assert '["routeUids"]' in fav_storage
+    assert "readStringArray" in fav_storage
+
+    # 常用車次 list: 往destination/往departure subLabel — never 去程/回程.
+    fav_routes_menu = (ROOT / "source" / "FavoriteRoutesMenu.mc").read_text()
+    rebuild = re.search(
+        r"function rebuild\(\) as Void \{.*?^    \}",
+        fav_routes_menu,
+        re.S | re.M,
+    )
+    assert rebuild is not None, "FavoriteRoutesMenu.rebuild not found"
+    assert "directionLabel" not in rebuild.group(0), (
+        "FavoriteRoutesMenu must not show 去程/回程 via directionLabel subLabel"
+    )
+    assert '"destination"' in rebuild.group(0) and '"departure"' in rebuild.group(0)
+    assert '"往" + dest + "/往" + dep' in rebuild.group(0)
+    assert "new WatchUi.MenuItem(name, sub," in rebuild.group(0)
 
     # Repo-wide: no legacy sync/storage key strings in Monkey C sources.
     for mc_path in sorted((ROOT / "source").glob("*.mc")):
@@ -410,7 +474,7 @@ def test_constants_and_strings() -> None:
         "function onResponse(responseCode as Number, data as Dictionary or String or Null)"
         in api
     )
-    # Watch heartbeat query param + DELETE close.
+    # Watch heartbeat query param + sinceVersion conditional poll + DELETE close.
     assert '"client" => "watch"' in api or "'client' => 'watch'" in api
     assert "closeSyncSession" in api
     assert "HTTP_REQUEST_METHOD_DELETE" in api
@@ -423,6 +487,9 @@ def test_constants_and_strings() -> None:
     assert '"client"' in fetch_sync.group(0) and "watch" in fetch_sync.group(0), (
         "fetchSyncSession must pass client=watch heartbeat param"
     )
+    assert "sinceVersion" in fetch_sync.group(0), (
+        "fetchSyncSession must pass sinceVersion for conditional 304 polls"
+    )
     close_sync = re.search(
         r"function closeSyncSession\(.*?^    \}",
         api,
@@ -431,13 +498,50 @@ def test_constants_and_strings() -> None:
     assert close_sync is not None, "closeSyncSession not found"
     assert "HTTP_REQUEST_METHOD_DELETE" in close_sync.group(0)
 
+    # Sync poll: sinceVersion from _lastAppliedVersion; 304 = clean no-change heartbeat.
+    assert "_lastAppliedVersion" in sync
+    assert "fetchSyncSession(_code as String, _lastAppliedVersion" in sync or (
+        "fetchSyncSession" in sync and "_lastAppliedVersion" in sync
+    )
+    poll_once = re.search(
+        r"function pollOnce\(\) as Void \{.*?^    \}",
+        sync,
+        re.S | re.M,
+    )
+    assert poll_once is not None, "pollOnce not found"
+    assert "_lastAppliedVersion" in poll_once.group(0), (
+        "pollOnce must pass _lastAppliedVersion as sinceVersion"
+    )
+    fetch_cb = re.search(
+        r"function onFetchResponse\(.*?^    \}",
+        sync,
+        re.S | re.M,
+    )
+    assert fetch_cb is not None, "onFetchResponse not found"
+    assert "code == 304" in fetch_cb.group(0), (
+        "onFetchResponse must treat HTTP 304 as successful no-change"
+    )
+    # 304 branch must not call replaceFromSyncPayload / set error status.
+    m304 = re.search(
+        r"if \(code == 304\) \{.*?^        \}",
+        fetch_cb.group(0),
+        re.S | re.M,
+    )
+    assert m304 is not None, "304 handling block not found"
+    assert "replaceFromSyncPayload" not in m304.group(0)
+    assert "error_" not in m304.group(0)
+
     stop_eta = (ROOT / "source" / "StopEtaMenu.mc").read_text()
+    stop_model = (ROOT / "source" / "StopEtaModel.mc").read_text()
     route_stops = (ROOT / "source" / "RouteStopsView.mc").read_text()
+    route_model = (ROOT / "source" / "RouteEtaModel.mc").read_text()
     route_delegate = (ROOT / "source" / "RouteStopsDelegate.mc").read_text()
     assert "loadEta(true)" in stop_eta or "onAutoRefresh" in stop_eta
     assert "_requestInFlight" in stop_eta and "_silentLoad" in stop_eta
     assert "_requestInFlight" in route_stops and "onAutoRefresh" in route_stops
-    assert "JsonUtil.asString" in stop_eta
+    assert "StopEtaModel.buildRows" in stop_eta
+    assert "matchesRouteFilterDir" in stop_model
+    assert "RouteEtaModel.parse" in route_stops
     # Route stops list is stops-only; switch/refresh live in START action menu.
     assert "ID_SWITCH_DIR" not in route_stops
     assert "ID_REFRESH" not in route_stops
@@ -445,13 +549,53 @@ def test_constants_and_strings() -> None:
     assert "route_actions_title" in route_delegate
     assert "ID_SWITCH_DIR" in route_delegate and "ID_REFRESH" in route_delegate
     assert "AUTO_REFRESH_MS" in stop_eta and "AUTO_REFRESH_MS" in route_stops
+    # Route ETA: PollBackoff one-shot after response; manual refresh resets.
+    assert "PollBackoff" in route_stops
+    assert "refreshNow" in route_stops
+    assert "scheduleNextRefresh" in route_stops
+    assert "_refreshTimer" not in route_stops
+    assert "refreshNow" in route_delegate
+    # Sync: PollBackoff one-shot; 200/304 reset; create-retry keeps its own Timer.
+    assert "PollBackoff" in sync
+    assert "scheduleNextPoll" in sync
+    assert "_pollBackoff" in sync
+    assert "_timer" not in sync  # poll timer replaced by PollBackoff
+    assert "_retryTimer" in sync
+    assert "SYNC_POLL_MS" in sync
+    assert "_pollBackoff.onSuccess()" in sync
+    assert "isTransientFailure" in sync
 
     route_filter = (ROOT / "source" / "RouteFilterMenu.mc").read_text()
     assert "matchesRouteFilterDir" in route_filter
     assert '"token"' in route_filter or "token" in route_filter
 
     assert (ROOT / "source" / "QrLayout.mc").is_file()
-    assert re.search(r"SYNC_POLL_MS|4000", sync)
+    assert (ROOT / "source" / "PollBackoff.mc").is_file()
+    assert (ROOT / "source" / "SyncDelegate.mc").is_file()
+    assert (ROOT / "source" / "SyncQrPainter.mc").is_file()
+    assert (ROOT / "source" / "StopEtaModel.mc").is_file()
+    assert (ROOT / "source" / "RouteEtaModel.mc").is_file()
+    assert (ROOT / "source" / "UiText.mc").is_file()
+
+    # Soft size budget: no single source file should remain a 400+ line kitchen sink.
+    for mc_path in sorted((ROOT / "source").glob("*.mc")):
+        lines = len(mc_path.read_text().splitlines())
+        assert lines <= 280, f"{mc_path.name} is {lines} lines (refactor budget 280)"
+
+    # Layered ownership: HTTP / storage / backoff / UI stay in separate files.
+    assert "Communications.makeWebRequest" in api
+    assert "Communications.makeWebRequest" not in route_stops
+    assert "Communications.makeWebRequest" not in sync
+    assert "Communications.makeWebRequest" not in sync_paint
+    assert "Communications.makeWebRequest" not in route_model
+    assert "Communications.makeWebRequest" not in stop_model
+    assert "Storage.setValue" in fav_storage
+    assert "Storage.setValue" not in sync
+    assert "Storage.setValue" not in sync_paint
+    assert "class PollBackoff" in (ROOT / "source" / "PollBackoff.mc").read_text()
+    assert "module SyncQrPainter" in sync_paint
+    assert "module StopEtaModel" in stop_model
+    assert "module RouteEtaModel" in route_model
 
     print("PASS constants/strings/resources/wiring")
 
@@ -461,6 +605,7 @@ def main() -> int:
     test_qr_rows_roundtrip()
     test_round_screen_qr_fit_and_decode()
     test_route_filter()
+    test_poll_backoff()
     test_constants_and_strings()
     print("ALL CHECKS PASSED")
     return 0
