@@ -69,7 +69,7 @@ class RouteStopsView extends WatchUi.Menu2 {
 
         var stops = JsonUtil.asArray(data.get("stops"));
         var buses = JsonUtil.asArray(data.get("buses"));
-        var busBySeq = {};
+        var busBySeq = {} as Dictionary;
         if (buses != null) {
             for (var b = 0; b < buses.size(); b += 1) {
                 var bus = buses[b];
@@ -98,22 +98,22 @@ class RouteStopsView extends WatchUi.Menu2 {
                 if (stopName == null) {
                     stopName = "—";
                 }
-                var seq = JsonUtil.asNumber(sd, "seq");
+                var stopSeq = JsonUtil.asNumber(sd, "seq");
                 var sub = "";
-                var bus = seq != null ? busBySeq.get(seq) : null;
+                var matchedBus = stopSeq != null ? busBySeq.get(stopSeq) : null;
                 var marker = WatchUi.loadResource(Rez.Strings.bus_marker) as String;
-                if (bus instanceof Dictionary) {
-                    var busDict = bus as Dictionary;
+                if (matchedBus instanceof Dictionary) {
+                    var busDict = matchedBus;
                     var plate = JsonUtil.asString(busDict, "plate");
                     var status = JsonUtil.asString(busDict, "status");
-                    var etaSec = JsonUtil.asNumber(busDict, "etaSec");
-                    var etaLabel = EtaText.formatEtaLine(status, etaSec, null);
+                    var busEtaSec = JsonUtil.asNumber(busDict, "etaSec");
+                    var etaLabel = EtaText.formatEtaLine(status, busEtaSec, null);
                     sub = marker + (plate != null ? " " + plate + " " : " ") + etaLabel;
                 } else {
                     var stopStatus = JsonUtil.asString(sd, "status");
-                    var etaSec = JsonUtil.asNumber(sd, "etaSec");
-                    if (stopStatus != null || etaSec != null) {
-                        sub = EtaText.formatEtaLine(stopStatus, etaSec, null);
+                    var stopEtaSec = JsonUtil.asNumber(sd, "etaSec");
+                    if (stopStatus != null || stopEtaSec != null) {
+                        sub = EtaText.formatEtaLine(stopStatus, stopEtaSec, null);
                     }
                 }
                 var itemId = "st" + i.toString();

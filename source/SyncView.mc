@@ -90,7 +90,7 @@ class SyncView extends WatchUi.View {
             if (version != null) {
                 _lastAppliedVersion = version;
                 var template = WatchUi.loadResource(Rez.Strings.sync_applied_version) as String;
-                _status = template.format(version.format("%d"));
+                _status = Lang.format(template, [version.format("%d")]);
             } else {
                 _status = WatchUi.loadResource(Rez.Strings.sync_success) as String;
             }

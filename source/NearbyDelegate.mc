@@ -7,8 +7,9 @@ class NearbyDelegate extends WatchUi.BehaviorDelegate {
         BehaviorDelegate.initialize();
     }
 
-    function onBack() as Void {
+    function onBack() as Boolean {
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        return true;
     }
 }
 
