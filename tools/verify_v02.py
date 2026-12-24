@@ -373,7 +373,7 @@ def test_constants_and_strings() -> None:
     assert "hasActiveSession" in sync
     # QR path: only the 6-char code — no second status line under the square.
     qr_paint = re.search(
-        r"(?:private|hidden) function paintQr\(.*?^    \}",
+        r"function paintQr\(.*?^    \}",
         sync_paint,
         re.S | re.M,
     )
@@ -653,30 +653,34 @@ def strip_nested_class_bodies(body: str) -> str:
     return "".join(out)
 
 
-def test_no_private_in_modules() -> None:
-    """monkeyc: `private` is only valid inside class; modules must use `hidden`."""
+def test_no_module_scope_visibility() -> None:
+    """SDK 9.3.1: module blocks disallow both `private` and `hidden` (plain function/var only)."""
     violations: list[str] = []
     for mc_path in sorted((ROOT / "source").glob("*.mc")):
         text = mc_path.read_text()
         for mod_name, body in iter_module_bodies(text):
             scan = strip_nested_class_bodies(body)
-            for lineno, line in enumerate(scan.splitlines(), 1):
-                if re.search(r"\bprivate\s+(?:function|var)\b", line):
+            for line in scan.splitlines():
+                if re.search(r"\b(?:private|hidden)\s+(?:function|var|const|enum|typedef)\b", line):
                     violations.append(f"{mc_path.name} module {mod_name}: {line.strip()}")
-    assert not violations, "module-scope private is illegal in Monkey C:\n" + "\n".join(
-        violations
+    assert not violations, (
+        "module-scope private/hidden is illegal in Monkey C (SDK 9.3.1):\n"
+        + "\n".join(violations)
     )
-    # Known helpers must stay hidden (not private).
+    # Known helpers must be plain function (no visibility keyword).
     for rel, needle in (
-        ("source/FavoriteStorage.mc", "hidden function loadDictArray"),
-        ("source/RouteEtaModel.mc", "hidden function indexBusesBySeq"),
-        ("source/RouteEtaModel.mc", "hidden function stopSubLabel"),
-        ("source/SyncQrPainter.mc", "hidden function paintFallback"),
-        ("source/SyncQrPainter.mc", "hidden function paintQr"),
+        ("source/FavoriteStorage.mc", "function loadDictArray"),
+        ("source/RouteEtaModel.mc", "function indexBusesBySeq"),
+        ("source/RouteEtaModel.mc", "function stopSubLabel"),
+        ("source/SyncQrPainter.mc", "function paintFallback"),
+        ("source/SyncQrPainter.mc", "function paintQr"),
     ):
         text = (ROOT / rel).read_text()
         assert needle in text, f"missing {needle!r} in {rel}"
-    print("PASS no module-scope private (use hidden)")
+        assert f"private {needle}" not in text and f"hidden {needle}" not in text, (
+            f"{rel} still has visibility on {needle!r}"
+        )
+    print("PASS no module-scope private/hidden (plain function only)")
 
 
 def main() -> int:
@@ -686,7 +690,7 @@ def main() -> int:
     test_route_filter()
     test_poll_backoff()
     test_constants_and_strings()
-    test_no_private_in_modules()
+    test_no_module_scope_visibility()
     print("ALL CHECKS PASSED")
     return 0
 

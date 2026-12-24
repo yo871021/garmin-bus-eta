@@ -192,7 +192,7 @@ module FavoriteStorage {
         return normalized;
     }
 
-    hidden function loadDictArray(storageKey as String) as Array<Dictionary> {
+    function loadDictArray(storageKey as String) as Array<Dictionary> {
         var stored = Storage.getValue(storageKey);
         if (!(stored instanceof Array)) {
             return [] as Array<Dictionary>;
