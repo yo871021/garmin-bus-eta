@@ -259,9 +259,48 @@ def test_route_filter() -> None:
     print(f"PASS route filter ({len(cases)} cases + UID heuristic)")
 
 
+def poll_backoff_next(delay_ms: int, base_ms: int, cap_ms: int) -> int:
+    """Mirror of PollBackoff.onFailure doubling."""
+    next_ms = delay_ms * 2
+    if next_ms > cap_ms:
+        next_ms = cap_ms
+    if next_ms < base_ms:
+        next_ms = base_ms
+    return next_ms
+
+
+def test_poll_backoff() -> None:
+    # Route ETA: 10s → 20s → 40s (cap 40s)
+    d = 10000
+    seq = [d]
+    for _ in range(4):
+        d = poll_backoff_next(d, 10000, 40000)
+        seq.append(d)
+    assert seq == [10000, 20000, 40000, 40000, 40000], seq
+
+    # QR sync: 3s → 6s → 12s → 24s (cap 24s)
+    d = 3000
+    seq = [d]
+    for _ in range(5):
+        d = poll_backoff_next(d, 3000, 24000)
+        seq.append(d)
+    assert seq == [3000, 6000, 12000, 24000, 24000, 24000], seq
+
+    backoff_src = (ROOT / "source" / "PollBackoff.mc").read_text()
+    assert "class PollBackoff" in backoff_src
+    assert "_delayMs * 2" in backoff_src
+    assert "isTransientFailure" in backoff_src
+    assert "code <= 0 || code >= 500" in backoff_src
+    assert "_timer.start(callback, _delayMs, false)" in backoff_src
+    print("PASS poll backoff (route 10→20→40, sync 3→6→12→24)")
+
+
 def test_constants_and_strings() -> None:
     constants = (ROOT / "source" / "Constants.mc").read_text()
     assert "AUTO_REFRESH_MS = 10000" in constants
+    assert "AUTO_REFRESH_CAP_MS = 40000" in constants
+    assert "SYNC_POLL_MS = 3000" in constants
+    assert "SYNC_POLL_CAP_MS = 24000" in constants
     assert "WEB_BASE = \"https://icy-desert-09000fd00.8.azurestaticapps.net\"" in constants
     assert "ID_SEARCH_ROUTE" not in constants
     assert "QR_QUIET_ZONE = 4" in constants
@@ -499,13 +538,36 @@ def test_constants_and_strings() -> None:
     assert "route_actions_title" in route_delegate
     assert "ID_SWITCH_DIR" in route_delegate and "ID_REFRESH" in route_delegate
     assert "AUTO_REFRESH_MS" in stop_eta and "AUTO_REFRESH_MS" in route_stops
+    # Route ETA: PollBackoff one-shot after response; manual refresh resets.
+    assert "PollBackoff" in route_stops
+    assert "refreshNow" in route_stops
+    assert "scheduleNextRefresh" in route_stops
+    assert "_refreshTimer" not in route_stops
+    assert "refreshNow" in route_delegate
+    # Sync: PollBackoff one-shot; 200/304 reset; create-retry keeps its own Timer.
+    assert "PollBackoff" in sync
+    assert "scheduleNextPoll" in sync
+    assert "_pollBackoff" in sync
+    assert "_timer" not in sync  # poll timer replaced by PollBackoff
+    assert "_retryTimer" in sync
+    assert "SYNC_POLL_MS" in sync
+    assert "_pollBackoff.onSuccess()" in sync
+    assert "isTransientFailure" in sync
 
     route_filter = (ROOT / "source" / "RouteFilterMenu.mc").read_text()
     assert "matchesRouteFilterDir" in route_filter
     assert '"token"' in route_filter or "token" in route_filter
 
     assert (ROOT / "source" / "QrLayout.mc").is_file()
-    assert re.search(r"SYNC_POLL_MS|4000", sync)
+    assert (ROOT / "source" / "PollBackoff.mc").is_file()
+
+    # Layered ownership: HTTP / storage / backoff / UI stay in separate files.
+    assert "Communications.makeWebRequest" in api
+    assert "Communications.makeWebRequest" not in route_stops
+    assert "Communications.makeWebRequest" not in sync
+    assert "Storage.setValue" in fav_storage
+    assert "Storage.setValue" not in sync
+    assert "class PollBackoff" in (ROOT / "source" / "PollBackoff.mc").read_text()
 
     print("PASS constants/strings/resources/wiring")
 
@@ -515,6 +577,7 @@ def main() -> int:
     test_qr_rows_roundtrip()
     test_round_screen_qr_fit_and_decode()
     test_route_filter()
+    test_poll_backoff()
     test_constants_and_strings()
     print("ALL CHECKS PASSED")
     return 0

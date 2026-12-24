@@ -63,12 +63,12 @@ class RouteStopsActionDelegate extends WatchUi.Menu2InputDelegate {
             var dir = _view.direction() == 0 ? 1 : 0;
             _view.setDirection(dir);
             WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
-            _view.loadRoute(false);
+            _view.refreshNow();
             return;
         }
         if (id == BusEtaConstants.ID_REFRESH) {
             WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
-            _view.loadRoute(false);
+            _view.refreshNow();
         }
     }
 

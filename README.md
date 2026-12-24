@@ -9,39 +9,31 @@ Garmin Connect IQ 手錶應用程式，連線至公開的 [bus-eta-api](https://
 1. **常用站牌** — 收藏站牌清單 → 站牌 ETA（重新整理／篩選路線／刪除收藏）
 2. **常用車次** — 同步下來的常用路線 → 路線站序（車輛標記、車牌、ETA）；**START** 開啟「路線操作」（切換方向／重新整理）
 3. **附近站牌** — GPS 定位後列出 500m 內站牌 → 站牌 ETA（可加入常用）
-4. **設置** — 建立同步 session，顯示伺服器計算的 **QR Code**（`qrRows`；每 4 秒輪詢 `?client=watch&sinceVersion=`；無變更 `304`；返回時確認後 `DELETE` 關閉）
+4. **設置** — 建立同步 session，顯示伺服器計算的 **QR Code**（`qrRows`；每 3 秒輪詢 `?client=watch&sinceVersion=`，失敗指數退避至 24 秒；無變更 `304`；返回時確認後 `DELETE` 關閉）
 
 其他：
 
-- 前景自動重新整理：站牌 ETA／路線站序每 **10 秒**（僅 `onShow` 啟動、`onHide` 停止）
+- 前景自動重新整理：路線站序 base **10 秒**（網路／5xx 退避 `10→20→40`；成功或手動重整立刻回到 10 秒）；站牌 ETA 仍為固定 10 秒
+- 輪詢皆為 **one-shot**（回應後再排程），避免請求堆疊；邏輯集中在 `PollBackoff`
 - 路線篩選相容 web 的 `routeUid:direction`（例如 `TPE16111:0`）
-- 路線操作「切換方向」副標優先顯示 **往 XX**（無終點時退回「切換去／回程」）
+- 路線操作「切換方向」副標優先顯示 **往 XX**（無終點時退回「切換去／回程」）；常用車次列表副標為 `往XX/往XX`
 - QR 在 API 端編碼；手錶只繪製 `qrRows`（無 on-device QR 數學，避免 Descent Mk3 `IQ!`）
 - 離開 QR 設置頁：確認「是否已完成設置？」→ ✅ `DELETE /api/v1/sync/sessions/{code}`（後端 `CLOSED`）
 
-## 專案結構
+## 專案結構（分層）
 
 ```
 manifest.xml
 monkey.jungle
-resources/
-  drawables/          # 60×60 launcher PNG
-  strings/            # 英文預設字串
-resources-zht/
-  strings/            # 繁體中文字串
+resources/ / resources-zht/   # 字串與 launcher
 source/
-  bus-etaApp.mc
-  BusEtaApi.mc
-  Constants.mc        # API_BASE / WEB_BASE / AUTO_REFRESH_MS
-  QrLayout.mc         # 純整數圓螢幕 QR 版面
-  HomeMenu.mc         # 四項主選單
-  FavoriteStopsMenu.mc
-  FavoriteRoutesMenu.mc
-  StopEtaMenu.mc
-  RouteStopsView.mc
-  NearbyView.mc
-  SyncView.mc         # 渲染伺服器 qrRows
-  …
+  BusEtaApi.mc        # HTTP only（Communications）
+  FavoriteStorage.mc  # 正規 schema 持久化（favStops / favRoutes）
+  PollBackoff.mc      # one-shot 輪詢 + 指數退避
+  Constants.mc        # API_BASE / 間隔常數
+  JsonUtil.mc / EtaText.mc / QrLayout.mc / MenuUtil.mc
+  HomeMenu*.mc        # 四項主選單
+  Favorite*Menu.mc / StopEta* / RouteStops* / Nearby* / SyncView.mc
 tools/
   verify_v02.py       # 無 SDK 驗證腳本
 ```

@@ -1,5 +1,4 @@
 import Toybox.Lang;
-import Toybox.Timer;
 import Toybox.WatchUi;
 
 class RouteStopsView extends WatchUi.Menu2 {
@@ -11,7 +10,8 @@ class RouteStopsView extends WatchUi.Menu2 {
     private var _destination as String or Null = null;
     private var _indexByItemId as Dictionary = {};
     private var _api as BusEtaApi or Null = null;
-    private var _refreshTimer as Timer.Timer or Null = null;
+    private var _backoff as PollBackoff;
+    private var _autoRefreshActive as Boolean = false;
     private var _requestInFlight as Boolean = false;
     private var _silentLoad as Boolean = false;
 
@@ -28,17 +28,23 @@ class RouteStopsView extends WatchUi.Menu2 {
         _departure = departure;
         _destination = destination;
         _api = new BusEtaApi();
+        _backoff = new PollBackoff(
+            BusEtaConstants.AUTO_REFRESH_MS,
+            BusEtaConstants.AUTO_REFRESH_CAP_MS
+        );
         Menu2.initialize({:title => titled()});
         setStatus(WatchUi.loadResource(Rez.Strings.loading) as String);
     }
 
     function onShow() as Void {
-        loadRoute(false);
-        startAutoRefresh();
+        _autoRefreshActive = true;
+        // Immediate load; one-shot next poll is scheduled when the response completes.
+        refreshNow();
     }
 
     function onHide() as Void {
-        stopAutoRefresh();
+        _autoRefreshActive = false;
+        _backoff.stop();
     }
 
     function routeUid() as String {
@@ -78,6 +84,13 @@ class RouteStopsView extends WatchUi.Menu2 {
         return _routeName + " · " + EtaText.directionLabel(_direction);
     }
 
+    //! Manual START refresh / direction switch: fire now and reset backoff to base.
+    function refreshNow() as Void {
+        _backoff.reset();
+        _backoff.stop();
+        loadRoute(false);
+    }
+
     function loadRoute(silent as Boolean) as Void {
         if (silent && _requestInFlight) {
             return;
@@ -97,7 +110,14 @@ class RouteStopsView extends WatchUi.Menu2 {
 
     function onRouteResponse(code as Number, data as Lang.Object?) as Void {
         _requestInFlight = false;
-        if (code != 200 || !(data instanceof Dictionary)) {
+        if (code == 200 && data instanceof Dictionary) {
+            _backoff.onSuccess();
+            applyRouteEta(data as Dictionary);
+            WatchUi.requestUpdate();
+        } else {
+            if (PollBackoff.isTransientFailure(code)) {
+                _backoff.onFailure();
+            }
             if (!_silentLoad) {
                 var msg = code == 401
                     ? (WatchUi.loadResource(Rez.Strings.error_unauthorized) as String)
@@ -105,10 +125,15 @@ class RouteStopsView extends WatchUi.Menu2 {
                 setStatus(msg);
                 WatchUi.requestUpdate();
             }
+        }
+        scheduleNextRefresh();
+    }
+
+    private function scheduleNextRefresh() as Void {
+        if (!_autoRefreshActive) {
             return;
         }
-        applyRouteEta(data as Dictionary);
-        WatchUi.requestUpdate();
+        _backoff.schedule(method(:onAutoRefresh));
     }
 
     function setStatus(message as String) as Void {
@@ -193,18 +218,5 @@ class RouteStopsView extends WatchUi.Menu2 {
             }
         }
         // Stops only — direction / refresh live in the START action menu.
-    }
-
-    private function startAutoRefresh() as Void {
-        stopAutoRefresh();
-        _refreshTimer = new Timer.Timer();
-        _refreshTimer.start(method(:onAutoRefresh), BusEtaConstants.AUTO_REFRESH_MS, true);
-    }
-
-    private function stopAutoRefresh() as Void {
-        if (_refreshTimer != null) {
-            _refreshTimer.stop();
-            _refreshTimer = null;
-        }
     }
 }

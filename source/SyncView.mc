@@ -8,7 +8,7 @@ class SyncView extends WatchUi.View {
     private var _code as String or Null = null;
     private var _status as String;
     private var _api as BusEtaApi or Null = null;
-    private var _timer as Timer.Timer or Null = null;
+    private var _pollBackoff as PollBackoff;
     private var _retryTimer as Timer.Timer or Null = null;
     private var _polling as Boolean = false;
     private var _lastAppliedVersion as Number = 0;
@@ -21,6 +21,10 @@ class SyncView extends WatchUi.View {
         View.initialize();
         _status = WatchUi.loadResource(Rez.Strings.loading) as String;
         _api = new BusEtaApi();
+        _pollBackoff = new PollBackoff(
+            BusEtaConstants.SYNC_POLL_MS,
+            BusEtaConstants.SYNC_POLL_CAP_MS
+        );
     }
 
     function onShow() as Void {
@@ -155,14 +159,21 @@ class SyncView extends WatchUi.View {
         if (!_isActive) {
             return;
         }
-        // 304 Not Modified = successful no-change heartbeat: keep polling, no error, no storage write.
+        // 304 Not Modified = successful no-change heartbeat: reset backoff, no storage write.
         if (code == 304) {
+            _pollBackoff.onSuccess();
+            scheduleNextPoll();
             return;
         }
         if (code != 200 || !(data instanceof Dictionary)) {
+            if (PollBackoff.isTransientFailure(code)) {
+                _pollBackoff.onFailure();
+            }
             WatchUi.requestUpdate();
+            scheduleNextPoll();
             return;
         }
+        _pollBackoff.onSuccess();
         var dict = data as Dictionary;
         var status = JsonUtil.statusFromResponse(dict);
         var version = JsonUtil.versionFromResponse(dict);
@@ -184,6 +195,7 @@ class SyncView extends WatchUi.View {
         }
 
         WatchUi.requestUpdate();
+        scheduleNextPoll();
     }
 
     private function shouldApplySync(status as String?, version as Number?, payload as Dictionary?) as Boolean {
@@ -206,20 +218,25 @@ class SyncView extends WatchUi.View {
 
     //! First poll fires after SYNC_POLL_MS — do not call pollOnce() here so
     //! onCreateResponse can finish and onUpdate can paint the QR immediately.
+    //! Subsequent polls are one-shot-scheduled from onFetchResponse (backoff-aware).
     private function startPolling() as Void {
         if (!_isActive) {
             return;
         }
         stopPolling();
-        _timer = new Timer.Timer();
-        _timer.start(method(:pollOnce), BusEtaConstants.SYNC_POLL_MS, true);
+        _pollBackoff.reset();
+        scheduleNextPoll();
+    }
+
+    private function scheduleNextPoll() as Void {
+        if (!_isActive) {
+            return;
+        }
+        _pollBackoff.schedule(method(:pollOnce));
     }
 
     private function stopPolling() as Void {
-        if (_timer != null) {
-            _timer.stop();
-            _timer = null;
-        }
+        _pollBackoff.stop();
         _polling = false;
     }
 
