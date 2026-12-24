@@ -116,6 +116,8 @@ module FavoriteStorage {
     }
 
     //! Canonical favStops field: routeUids only.
+    //! Missing / null / [] → empty array → "show all routes at this stop".
+    //! Non-empty array → filter to those route UIDs (and optional routeUid:dir tokens).
     function routeUidsFromFavorite(fav as Dictionary?) as Array<String> {
         if (fav == null) {
             return [] as Array<String>;

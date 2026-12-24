@@ -59,20 +59,10 @@ class FavoriteRoutesMenu extends WatchUi.Menu2 {
                 name = "—";
             }
 
-            var dir = JsonUtil.asNumber(route, "direction");
-            var sub = null;
-            if (dir != null) {
-                sub = EtaText.directionLabel(dir as Number);
-            } else {
-                var dest = JsonUtil.asString(route, "destination");
-                if (dest != null && dest.length() > 0) {
-                    sub = dest;
-                }
-            }
-
+            // No 去程/回程 subLabel — users can switch direction after opening the route.
             var itemId = "fr" + i.toString();
             _indexByItemId.put(itemId, i);
-            addItem(new WatchUi.MenuItem(name, sub, itemId, {}));
+            addItem(new WatchUi.MenuItem(name, null, itemId, {}));
         }
     }
 }

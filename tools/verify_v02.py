@@ -379,6 +379,24 @@ def test_constants_and_strings() -> None:
     ):
         assert banned not in fav_storage, f"legacy key/path still present: {banned}"
     assert '"routeFilter"' not in fav_storage
+    # routeUids: only canonical key; null/missing/[] → empty → show all (EtaText filter).
+    assert '["routeUids"]' in fav_storage
+    assert "readStringArray" in fav_storage
+
+    # 常用車次 list: route name only — no 去程/回程 (or destination) MenuItem subLabel.
+    fav_routes_menu = (ROOT / "source" / "FavoriteRoutesMenu.mc").read_text()
+    rebuild = re.search(
+        r"function rebuild\(\) as Void \{.*?^    \}",
+        fav_routes_menu,
+        re.S | re.M,
+    )
+    assert rebuild is not None, "FavoriteRoutesMenu.rebuild not found"
+    assert "directionLabel" not in rebuild.group(0), (
+        "FavoriteRoutesMenu must not show 去程/回程 via directionLabel subLabel"
+    )
+    assert "new WatchUi.MenuItem(name, null," in rebuild.group(0), (
+        "FavoriteRoutesMenu items must pass null subLabel"
+    )
 
     # Repo-wide: no legacy sync/storage key strings in Monkey C sources.
     for mc_path in sorted((ROOT / "source").glob("*.mc")):
