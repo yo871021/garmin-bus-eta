@@ -26,6 +26,9 @@
     <string id="sync_pending">等待手機上傳…</string>
     <string id="sync_applied_version">已同步最新版 (v$1$)</string>
     <string id="sync_finish_hint">返回結束同步</string>
+    <string id="sync_waking">喚醒伺服器中…</string>
+    <string id="sync_retrying">重試中…</string>
+    <string id="sync_retry_hint">按 START 重試</string>
     <string id="direction_outbound">去程</string>
     <string id="direction_inbound">返程</string>
     <string id="switch_direction">切換方向</string>

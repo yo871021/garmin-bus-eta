@@ -315,7 +315,8 @@ def penalty(m: list[list[int]]) -> int:
     return score
 
 
-def encode(text: str) -> list[list[int]]:
+def encode(text: str, fixed_mask: int = 0) -> tuple[list[list[int]], int, int]:
+    """Encode with a fixed mask (default Mask 0) to mirror the Watchdog-safe Monkey C port."""
     raw = text.encode("iso-8859-1")
     version = choose_version(len(raw))
     data = encode_data(text, version)
@@ -324,20 +325,12 @@ def encode(text: str) -> list[list[int]]:
     codewords = data + ecc
     m, reserved = make_matrix(version, codewords)
 
-    best = None
-    best_score = None
-    best_mask = 0
-    for mask in range(8):
-        masked = apply_mask(m, reserved, mask)
-        bits = format_bits(0b01, mask)  # L = 01
-        place_format(masked, bits)
-        sc = penalty(masked)
-        if best_score is None or sc < best_score:
-            best_score = sc
-            best = masked
-            best_mask = mask
-    assert best is not None
-    return best, version, best_mask
+    # Match device: fixed Mask 0 in-place (no 8-mask penalty search).
+    mask = fixed_mask
+    masked = apply_mask(m, reserved, mask)
+    bits = format_bits(0b01, mask)  # L = 01
+    place_format(masked, bits)
+    return masked, version, mask
 
 
 def matrix_to_ascii(m: list[list[int]], quiet: int = 4) -> str:
@@ -360,6 +353,7 @@ def main() -> None:
 
     url = "https://icy-desert-09000fd00.8.azurestaticapps.net/?code=ABC123"
     m, version, mask = encode(url)
+    assert mask == 0
     print(f"our encoder: version={version} mask={mask} size={len(m)}")
 
     qr = qrcode.QRCode(version=version, error_correction=ERROR_CORRECT_L, box_size=1, border=0)
