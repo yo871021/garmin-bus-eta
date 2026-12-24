@@ -18,6 +18,7 @@
     <string id="error_network">網路錯誤</string>
     <string id="error_unauthorized">API 拒絕存取 (401)</string>
     <string id="all_routes">全部路線</string>
+    <string id="filtered_routes_count">已篩選 $1$ 條路線</string>
     <string id="gps_acquiring">定位中…</string>
     <string id="gps_failed">無法取得 GPS</string>
     <string id="no_nearby">附近沒有站牌</string>
@@ -30,7 +31,7 @@
     <string id="sync_retrying">重試中…</string>
     <string id="sync_retry_hint">按 START 重試</string>
     <string id="direction_outbound">去程</string>
-    <string id="direction_inbound">返程</string>
+    <string id="direction_inbound">回程</string>
     <string id="switch_direction">切換方向</string>
     <string id="eta_arriving">即將進站</string>
     <string id="eta_not_departed">未發車</string>

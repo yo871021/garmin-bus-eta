@@ -46,14 +46,26 @@ module EtaText {
         if (routeFilter == null || routeFilter.size() == 0) {
             return WatchUi.loadResource(Rez.Strings.all_routes) as String;
         }
+        var friendly = [] as Array<String>;
+        for (var i = 0; i < routeFilter.size(); i += 1) {
+            var display = displayFilterToken(routeFilter[i] as String);
+            if (!looksLikeRouteUid(display)) {
+                friendly.add(display);
+            }
+        }
+        // Only internal UIDs (e.g. TPE16111) — never show raw codes to the user.
+        if (friendly.size() == 0) {
+            var template = WatchUi.loadResource(Rez.Strings.filtered_routes_count) as String;
+            return Lang.format(template, [routeFilter.size().format("%d")]);
+        }
         var summary = "";
-        for (var i = 0; i < routeFilter.size() && i < 3; i += 1) {
+        for (var i = 0; i < friendly.size() && i < 3; i += 1) {
             if (summary.length() > 0) {
                 summary += "、";
             }
-            summary += displayFilterToken(routeFilter[i] as String);
+            summary += friendly[i] as String;
         }
-        if (routeFilter.size() > 3) {
+        if (friendly.size() > 3) {
             summary += "…";
         }
         return summary;
@@ -68,6 +80,27 @@ module EtaText {
             }
         }
         return token;
+    }
+
+    //! Internal route UIDs look like TPE16111 (letters + digits, length ≥ 5).
+    function looksLikeRouteUid(token as String) as Boolean {
+        if (token == null || token.length() < 5) {
+            return false;
+        }
+        var chars = token.toCharArray();
+        var hasLetter = false;
+        var hasDigit = false;
+        for (var i = 0; i < chars.size(); i += 1) {
+            var ch = chars[i];
+            if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z')) {
+                hasLetter = true;
+            } else if (ch >= '0' && ch <= '9') {
+                hasDigit = true;
+            } else {
+                return false;
+            }
+        }
+        return hasLetter && hasDigit;
     }
 
     //! Match plain routeUid / routeName, or web `routeUid:direction` tokens.

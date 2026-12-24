@@ -2,7 +2,7 @@
 
 Garmin Connect IQ 手錶應用程式，連線至公開的 [bus-eta-api](https://bus-eta-api.kindisland-73c7bf0e.eastasia.azurecontainerapps.io)，在 **Garmin Descent Mk3**（`descentmk343mm` / `descentmk351mm`）上查詢公車到站、常用站牌／車次與附近站牌。
 
-## 功能摘要（v0.2）
+## 功能摘要（v0.2.3）
 
 主選單固定 4 項：
 
@@ -15,7 +15,7 @@ Garmin Connect IQ 手錶應用程式，連線至公開的 [bus-eta-api](https://
 
 - 前景自動重新整理：站牌 ETA／路線站序每 **20 秒**（僅 `onShow` 啟動、`onHide` 停止）
 - 路線篩選相容 web 的 `routeUid:direction`（例如 `TPE16111:0`）
-- 路線站序標題與「切換方向」顯示目前 **去程／返程**
+- 路線站序標題與「切換方向」顯示目前 **去程／回程**
 - QR 在 API 端編碼；手錶只繪製 `qrRows`（無 on-device QR 數學，避免 Descent Mk3 `IQ!`）
 
 ## 專案結構
@@ -102,8 +102,8 @@ python3 tools/verify_v02.py
 
 ## 本機儲存
 
-- `favoriteStops`（相容舊鍵 `favStops`）
-- `favoriteRoutes`（由同步寫入，主選單「常用車次」讀取）
+- 裝置內：`favoriteStops`（相容舊鍵 `favStops`）、`favoriteRoutes`
+- 同步契約（`POST /api/v1/sync/sessions` 與 payload）：canonical 鍵為 `favStops` / `favRoutes`（讀取時相容 `favoriteStops` / `favoriteRoutes`）；每筆需有非空白 `favoriteId`
 
 ## 授權
 

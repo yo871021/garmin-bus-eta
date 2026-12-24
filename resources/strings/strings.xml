@@ -18,6 +18,7 @@
     <string id="error_network">Network error</string>
     <string id="error_unauthorized">API access denied (401)</string>
     <string id="all_routes">All routes</string>
+    <string id="filtered_routes_count">Filtered $1$ routes</string>
     <string id="gps_acquiring">Getting GPS…</string>
     <string id="gps_failed">GPS unavailable</string>
     <string id="no_nearby">No nearby stops</string>

@@ -43,7 +43,8 @@ module QrLayout {
         if (originY < 0) {
             originY = 0;
         }
-        var labelY = originY + qrPx + 4;
+        // Comfortable gap under the QR square for the 6-char code (FONT_TINY).
+        var labelY = originY + qrPx + 8;
         return [modulePx, qrPx, originX, originY, labelY] as Array<Number>;
     }
 }

@@ -61,6 +61,9 @@ class FavoriteRoutesMenu extends WatchUi.Menu2 {
 
             var dir = JsonUtil.asNumber(route, "direction");
             if (dir == null) {
+                dir = JsonUtil.asNumber(route, "defaultDirection");
+            }
+            if (dir == null) {
                 dir = JsonUtil.asNumber(route, "dir");
             }
             var sub = null;
@@ -114,6 +117,9 @@ class FavoriteRoutesDelegate extends WatchUi.Menu2InputDelegate {
             routeName = routeUid;
         }
         var dir = JsonUtil.asNumber(route, "direction");
+        if (dir == null) {
+            dir = JsonUtil.asNumber(route, "defaultDirection");
+        }
         if (dir == null) {
             dir = JsonUtil.asNumber(route, "dir");
         }

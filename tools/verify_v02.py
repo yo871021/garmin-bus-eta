@@ -56,7 +56,7 @@ def qr_layout(screen: int, modules: int, quiet: int = QUIET, label_space: int = 
     origin_y = (screen - block_h) // 2
     if origin_y < 0:
         origin_y = 0
-    label_y = origin_y + qr_px + 4
+    label_y = origin_y + qr_px + 8
     return module_px, qr_px, origin_x, origin_y, label_y
 
 
@@ -131,8 +131,8 @@ def test_round_screen_qr_fit_and_decode() -> None:
     # Sync URLs fit Version 1–4 (21–33 modules). Layout math is verified at 33.
     assert 21 <= modules <= 33, modules
 
-    # Also verify pure-integer layout for the documented 33×33 + quiet 4 case.
-    for screen in (390, 454):
+    # Descent Mk3: 43mm=416×416, 51mm=454×454 (33×33 + quiet 4).
+    for screen in (416, 454):
         module_px, qr_px, ox, oy, label_y = qr_layout(screen, MODULES, QUIET, 40)
         radius = screen / 2.0
         center = radius
@@ -154,9 +154,9 @@ def test_round_screen_qr_fit_and_decode() -> None:
             dist = (dx * dx + dy * dy) ** 0.5
             assert dist < radius
 
-        assert label_y + 18 < screen, f"{screen}: labelY={label_y} overlaps / off-screen"
-        # Quiet-zone square must not overlap the label band.
-        assert oy + qr_px + 4 == label_y
+        # Single-line 6-char code under QR (no status line) must fit.
+        assert label_y + 16 < screen, f"{screen}: labelY={label_y} overlaps / off-screen"
+        assert oy + qr_px + 8 == label_y
 
         print(
             f"PASS layout {screen}x{screen} modules=33: "
@@ -164,7 +164,7 @@ def test_round_screen_qr_fit_and_decode() -> None:
         )
 
     # Round-masked framebuffer decode using the actual generated qrRows size.
-    for screen in (390, 454):
+    for screen in (416, 454):
         module_px, qr_px, ox, oy, _label_y = qr_layout(screen, modules, QUIET, 40)
         radius = screen / 2.0
         center = radius
@@ -212,12 +212,28 @@ def test_integer_inscribed_square() -> None:
     assert "Math.sqrt" not in layout_src
     assert "Math.floor" not in layout_src
     assert "(diameter * 705) / 1000" in layout_src
-    assert inscribed_square(390) == (390 * 705) // 1000 - 2
+    assert inscribed_square(416) == (416 * 705) // 1000 - 2
     assert inscribed_square(454) == (454 * 705) // 1000 - 2
     # 0.705 is strictly inside 1/sqrt(2) ≈ 0.7071
-    assert inscribed_square(390) < int(390 / (2**0.5))
+    assert inscribed_square(416) < int(416 / (2**0.5))
     assert inscribed_square(454) < int(454 / (2**0.5))
     print("PASS integer QrLayout (no Float/Math)")
+
+
+def looks_like_route_uid(token: str) -> bool:
+    """Mirror of EtaText.looksLikeRouteUid."""
+    if token is None or len(token) < 5:
+        return False
+    has_letter = False
+    has_digit = False
+    for ch in token:
+        if ("A" <= ch <= "Z") or ("a" <= ch <= "z"):
+            has_letter = True
+        elif "0" <= ch <= "9":
+            has_digit = True
+        else:
+            return False
+    return has_letter and has_digit
 
 
 def test_route_filter() -> None:
@@ -234,7 +250,13 @@ def test_route_filter() -> None:
     for filt, uid, name, direction, expect in cases:
         got = matches_route_filter_dir(filt, uid, name, direction)
         assert got is expect, (filt, uid, name, direction, got, expect)
-    print(f"PASS route filter ({len(cases)} cases)")
+
+    assert looks_like_route_uid("TPE16111")
+    assert looks_like_route_uid("NWT12345")
+    assert not looks_like_route_uid("307")
+    assert not looks_like_route_uid("藍15")
+    assert not looks_like_route_uid("AB")
+    print(f"PASS route filter ({len(cases)} cases + UID heuristic)")
 
 
 def test_constants_and_strings() -> None:
@@ -250,7 +272,10 @@ def test_constants_and_strings() -> None:
     assert ">Bus ETA TW<" in eng
     assert "$1$ stops" in eng
     assert "sync_waking" in eng and "sync_retrying" in eng
+    assert "filtered_routes_count" in eng and "Filtered $1$ routes" in eng
     assert "喚醒伺服器中" in zht and "重試中" in zht
+    assert ">回程<" in zht and "返程" not in zht
+    assert "已篩選 $1$ 條路線" in zht
 
     # Compile-safety: no explicit local `as Type` on the previously failing lines.
     for rel, needle in (
@@ -278,6 +303,23 @@ def test_constants_and_strings() -> None:
     assert "onSelect" in sync
     assert "fillRectangle" in sync
     assert "toCharArray" in sync
+    # QR path: only the 6-char code — no second _status line under the square.
+    qr_paint = re.search(
+        r"var rows = _qrRows as Array<String>;.*?^    \}",
+        sync,
+        re.S | re.M,
+    )
+    assert qr_paint is not None, "QR paint block not found"
+    assert "_code" in qr_paint.group(0)
+    assert "drawText" in qr_paint.group(0)
+    assert not re.search(r"drawText\([^;]*_status", qr_paint.group(0)), (
+        "QR path must not draw _status under the code (user: only 6-char code)"
+    )
+    assert qr_paint.group(0).count("drawText") == 1, (
+        "QR path should draw exactly one label (the 6-char code)"
+    )
+    assert 'payload.get("favRoutes")' in sync
+    assert 'payload.get("favoriteRoutes")' in sync
     # Must NOT fire pollOnce synchronously inside startPolling / onCreateResponse path.
     start_poll = re.search(
         r"function startPolling\(\) as Void \{.*?^    \}",
@@ -288,6 +330,34 @@ def test_constants_and_strings() -> None:
     assert "pollOnce()" not in start_poll.group(0), (
         "startPolling must not call pollOnce() immediately"
     )
+
+    fav_storage = (ROOT / "source" / "FavoriteStorage.mc").read_text()
+    assert '"favStops"' in fav_storage and '"favRoutes"' in fav_storage
+    create_body = re.search(
+        r"function syncCreateBody\(\) as Dictionary \{.*?^    \}",
+        fav_storage,
+        re.S | re.M,
+    )
+    assert create_body is not None, "syncCreateBody not found"
+    assert '"favStops"' in create_body.group(0)
+    assert '"favRoutes"' in create_body.group(0)
+    assert '"favoriteStops"' not in create_body.group(0)
+    assert '"favoriteRoutes"' not in create_body.group(0)
+    assert "normalizeFavoriteRoutes" in fav_storage
+    assert "defaultDirection" in fav_storage
+    assert 'payload.get("favRoutes")' in fav_storage
+
+    nearby = (ROOT / "source" / "NearbyMenu.mc").read_text()
+    assert "instanceof String" in nearby
+    assert "routeName" in nearby
+    assert "dedupeStops" in nearby or "stopUid" in nearby
+
+    eta = (ROOT / "source" / "EtaText.mc").read_text()
+    assert "looksLikeRouteUid" in eta
+    assert "filtered_routes_count" in eta
+
+    layout_src = (ROOT / "source" / "QrLayout.mc").read_text()
+    assert "qrPx + 8" in layout_src
 
     json_util = (ROOT / "source" / "JsonUtil.mc").read_text()
     assert "function qrRowsFromResponse" in json_util
