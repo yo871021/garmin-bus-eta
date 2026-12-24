@@ -64,7 +64,7 @@ module RouteEtaModel {
         } as Dictionary;
     }
 
-    hidden function indexBusesBySeq(buses as Array?) as Dictionary {
+    function indexBusesBySeq(buses as Array?) as Dictionary {
         var busBySeq = {} as Dictionary;
         if (buses == null) {
             return busBySeq;
@@ -83,7 +83,7 @@ module RouteEtaModel {
         return busBySeq;
     }
 
-    hidden function stopSubLabel(
+    function stopSubLabel(
         sd as Dictionary,
         stopSeq as Number?,
         busBySeq as Dictionary,
