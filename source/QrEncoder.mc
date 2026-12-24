@@ -33,7 +33,7 @@ module QrEncoder {
         var matrix = built[0] as Array<Array<Number>>;
         var reserved = built[1] as Array<Array<Boolean>>;
 
-        var best as Array<Array<Number>>? = null;
+        var best = null;
         var bestScore = 2147483647;
         for (var mask = 0; mask < 8; mask += 1) {
             var masked = applyMask(matrix, reserved, mask);

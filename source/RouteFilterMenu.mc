@@ -60,6 +60,7 @@ class RouteFilterMenu extends WatchUi.Menu2 {
         var filter = FavoriteStorage.routeFilterFromFavorite(_favorite);
         _routeOptions = [] as Array<Dictionary>;
         _optionsReady = false;
+        var seen = {} as Dictionary;
 
         if (etas.size() == 0) {
             addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.loading) as String, null, :status, {}));
@@ -73,13 +74,37 @@ class RouteFilterMenu extends WatchUi.Menu2 {
             if (routeUid == null || routeName == null) {
                 continue;
             }
-            var checked = filter.size() == 0 || EtaText.matchesRouteFilter(filter, routeUid, routeName);
-            _routeOptions.add({"routeUid" => routeUid, "routeName" => routeName} as Dictionary);
+            var dir = JsonUtil.asNumber(row, "dir");
+            if (dir == null) {
+                dir = JsonUtil.asNumber(row, "direction");
+            }
+
+            var token = routeUid;
+            var key = routeUid;
+            var sub = routeUid;
+            if (dir != null) {
+                token = routeUid + ":" + (dir as Number).toString();
+                key = token;
+                sub = EtaText.directionLabel(dir as Number);
+            }
+            if (seen.hasKey(key)) {
+                continue;
+            }
+            seen.put(key, true);
+
+            var checked = filter.size() == 0
+                || EtaText.matchesRouteFilterDir(filter, routeUid, routeName, dir);
+            _routeOptions.add({
+                "routeUid" => routeUid,
+                "routeName" => routeName,
+                "dir" => dir,
+                "token" => token,
+            } as Dictionary);
             addItem(
                 new WatchUi.CheckboxMenuItem(
                     routeName,
-                    routeUid,
-                    "rf" + i.toString(),
+                    sub,
+                    "rf" + _routeOptions.size().toString(),
                     checked,
                     {}
                 )
@@ -101,7 +126,7 @@ class RouteFilterMenu extends WatchUi.Menu2 {
                 var cb = item as WatchUi.CheckboxMenuItem;
                 if (optionIndex < _routeOptions.size() && cb.isChecked()) {
                     var opt = _routeOptions[optionIndex] as Dictionary;
-                    selected.add(opt.get("routeUid") as String);
+                    selected.add(opt.get("token") as String);
                 }
                 optionIndex += 1;
             }

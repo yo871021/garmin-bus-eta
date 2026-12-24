@@ -12,6 +12,7 @@ class SyncView extends WatchUi.View {
     private var _polling as Boolean = false;
     private var _lastAppliedVersion as Number = 0;
     private var _qr as Array<Array<Number>>? = null;
+    private var _isActive as Boolean = false;
 
     function initialize() {
         View.initialize();
@@ -20,10 +21,12 @@ class SyncView extends WatchUi.View {
     }
 
     function onShow() as Void {
+        _isActive = true;
         startSession();
     }
 
     function onHide() as Void {
+        _isActive = false;
         stopPolling();
     }
 
@@ -38,6 +41,9 @@ class SyncView extends WatchUi.View {
     }
 
     function onCreateResponse(code as Number, data as Lang.Object?) as Void {
+        if (!_isActive) {
+            return;
+        }
         if (code != 200 || !(data instanceof Dictionary)) {
             _status = code == 401
                 ? (WatchUi.loadResource(Rez.Strings.error_unauthorized) as String)
@@ -65,7 +71,7 @@ class SyncView extends WatchUi.View {
     }
 
     function pollOnce() as Void {
-        if (_code.length() == 0 || _polling) {
+        if (!_isActive || _code.length() == 0 || _polling) {
             return;
         }
         _polling = true;
@@ -74,6 +80,9 @@ class SyncView extends WatchUi.View {
 
     function onFetchResponse(code as Number, data as Lang.Object?) as Void {
         _polling = false;
+        if (!_isActive) {
+            return;
+        }
         if (code != 200 || !(data instanceof Dictionary)) {
             WatchUi.requestUpdate();
             return;
@@ -119,6 +128,9 @@ class SyncView extends WatchUi.View {
     }
 
     private function startPolling() as Void {
+        if (!_isActive) {
+            return;
+        }
         stopPolling();
         _timer = new Timer.Timer();
         _timer.start(method(:pollOnce), BusEtaConstants.SYNC_POLL_MS, true);
@@ -155,26 +167,12 @@ class SyncView extends WatchUi.View {
         var matrix = _qr as Array<Array<Number>>;
         var modules = matrix.size();
         var quiet = BusEtaConstants.QR_QUIET_ZONE;
-        var total = modules + quiet * 2;
-
-        // Leave room for status + code label under the QR on round AMOLED.
-        var maxSide = w < h ? w : h;
-        var bottomReserve = 56;
-        var topReserve = 8;
-        var usable = maxSide - bottomReserve - topReserve;
-        if (usable < 120) {
-            usable = maxSide * 3 / 4;
-        }
-        var modulePx = usable / total;
-        if (modulePx < 2) {
-            modulePx = 2;
-        }
-        var qrPx = modulePx * total;
-        var originX = (w - qrPx) / 2;
-        var originY = topReserve + ((usable - qrPx) / 2);
-        if (originY < topReserve) {
-            originY = topReserve;
-        }
+        var layout = QrLayout.compute(w, h, modules, quiet, 40);
+        var modulePx = layout[0] as Number;
+        var qrPx = layout[1] as Number;
+        var originX = layout[2] as Number;
+        var originY = layout[3] as Number;
+        var labelY = layout[4] as Number;
 
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_WHITE);
         dc.fillRectangle(originX, originY, qrPx, qrPx);
@@ -195,12 +193,9 @@ class SyncView extends WatchUi.View {
         }
 
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        var labelY = originY + qrPx + 6;
-        if (labelY + 36 < h) {
+        if (labelY + 18 < h) {
             dc.drawText(w / 2, labelY, Graphics.FONT_TINY, _code, Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(w / 2, labelY + 18, Graphics.FONT_XTINY, _status, Graphics.TEXT_JUSTIFY_CENTER);
-        } else {
-            dc.drawText(w / 2, h - 28, Graphics.FONT_XTINY, _code, Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(w / 2, labelY + 16, Graphics.FONT_XTINY, _status, Graphics.TEXT_JUSTIFY_CENTER);
         }
     }
 }

@@ -17,7 +17,7 @@ class HomeMenu extends WatchUi.Menu2 {
         MenuUtil.clearMenu(self);
 
         var stopCount = FavoriteStorage.loadAll().size();
-        var stopSub as String? = null;
+        var stopSub = null;
         if (stopCount > 0) {
             var template = WatchUi.loadResource(Rez.Strings.stops_count) as String;
             stopSub = Lang.format(template, [stopCount.format("%d")]);
@@ -32,7 +32,7 @@ class HomeMenu extends WatchUi.Menu2 {
         );
 
         var routeCount = FavoriteStorage.loadFavoriteRoutes().size();
-        var routeSub as String? = null;
+        var routeSub = null;
         if (routeCount > 0) {
             routeSub = routeCount.format("%d");
         }

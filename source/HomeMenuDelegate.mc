@@ -3,11 +3,8 @@ import Toybox.WatchUi;
 
 class HomeMenuDelegate extends WatchUi.Menu2InputDelegate {
 
-    private var _menu as HomeMenu;
-
     function initialize(menu as HomeMenu) {
         Menu2InputDelegate.initialize();
-        _menu = menu;
     }
 
     function onSelect(item as MenuItem) as Void {

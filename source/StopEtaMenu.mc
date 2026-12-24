@@ -10,6 +10,8 @@ class StopEtaMenu extends WatchUi.Menu2 {
     private var _indexByItemId as Dictionary = {};
     private var _api as BusEtaApi or Null = null;
     private var _refreshTimer as Timer.Timer or Null = null;
+    private var _requestInFlight as Boolean = false;
+    private var _silentLoad as Boolean = false;
 
     function initialize(context as Dictionary, hasFavorite as Boolean) {
         _context = context;
@@ -24,7 +26,7 @@ class StopEtaMenu extends WatchUi.Menu2 {
     }
 
     function onShow() as Void {
-        loadEta();
+        loadEta(false);
         startAutoRefresh();
     }
 
@@ -54,19 +56,33 @@ class StopEtaMenu extends WatchUi.Menu2 {
         return _etaRows;
     }
 
-    function loadEta() as Void {
-        setStatus(WatchUi.loadResource(Rez.Strings.loading) as String);
+    function loadEta(silent as Boolean) as Void {
+        if (silent && _requestInFlight) {
+            return;
+        }
+        _requestInFlight = true;
+        _silentLoad = silent;
+        if (!silent) {
+            setStatus(WatchUi.loadResource(Rez.Strings.loading) as String);
+        }
         var stopUid = _context.get("stopUid") as String;
         _api.fetchStopEta(stopUid, method(:onEtaResponse));
     }
 
+    function onAutoRefresh() as Void {
+        loadEta(true);
+    }
+
     function onEtaResponse(code as Number, data as Lang.Object?) as Void {
+        _requestInFlight = false;
         if (code != 200 || !(data instanceof Dictionary)) {
-            var msg = code == 401
-                ? (WatchUi.loadResource(Rez.Strings.error_unauthorized) as String)
-                : (WatchUi.loadResource(Rez.Strings.error_network) as String);
-            setStatus(msg);
-            WatchUi.requestUpdate();
+            if (!_silentLoad) {
+                var msg = code == 401
+                    ? (WatchUi.loadResource(Rez.Strings.error_unauthorized) as String)
+                    : (WatchUi.loadResource(Rez.Strings.error_network) as String);
+                setStatus(msg);
+                WatchUi.requestUpdate();
+            }
             return;
         }
         applyStopEta(data as Dictionary);
@@ -206,7 +222,7 @@ class StopEtaMenu extends WatchUi.Menu2 {
     private function startAutoRefresh() as Void {
         stopAutoRefresh();
         _refreshTimer = new Timer.Timer();
-        _refreshTimer.start(method(:loadEta), BusEtaConstants.AUTO_REFRESH_MS, true);
+        _refreshTimer.start(method(:onAutoRefresh), BusEtaConstants.AUTO_REFRESH_MS, true);
     }
 
     private function stopAutoRefresh() as Void {

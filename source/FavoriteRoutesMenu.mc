@@ -59,7 +59,7 @@ class FavoriteRoutesMenu extends WatchUi.Menu2 {
             if (dir == null) {
                 dir = JsonUtil.asNumber(route, "dir");
             }
-            var sub as String? = null;
+            var sub = null;
             if (dir != null) {
                 sub = EtaText.directionLabel(dir as Number);
             } else {

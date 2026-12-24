@@ -10,6 +10,8 @@ class RouteStopsView extends WatchUi.Menu2 {
     private var _indexByItemId as Dictionary = {};
     private var _api as BusEtaApi or Null = null;
     private var _refreshTimer as Timer.Timer or Null = null;
+    private var _requestInFlight as Boolean = false;
+    private var _silentLoad as Boolean = false;
 
     function initialize(routeUid as String, routeName as String, direction as Number) {
         _routeUid = routeUid;
@@ -21,7 +23,7 @@ class RouteStopsView extends WatchUi.Menu2 {
     }
 
     function onShow() as Void {
-        loadRoute();
+        loadRoute(false);
         startAutoRefresh();
     }
 
@@ -49,19 +51,33 @@ class RouteStopsView extends WatchUi.Menu2 {
         return _routeName + " · " + EtaText.directionLabel(_direction);
     }
 
-    function loadRoute() as Void {
+    function loadRoute(silent as Boolean) as Void {
+        if (silent && _requestInFlight) {
+            return;
+        }
+        _requestInFlight = true;
+        _silentLoad = silent;
         setTitle(titled());
-        setStatus(WatchUi.loadResource(Rez.Strings.loading) as String);
+        if (!silent) {
+            setStatus(WatchUi.loadResource(Rez.Strings.loading) as String);
+        }
         _api.fetchRouteEta(_routeUid, _direction, method(:onRouteResponse));
     }
 
+    function onAutoRefresh() as Void {
+        loadRoute(true);
+    }
+
     function onRouteResponse(code as Number, data as Lang.Object?) as Void {
+        _requestInFlight = false;
         if (code != 200 || !(data instanceof Dictionary)) {
-            var msg = code == 401
-                ? (WatchUi.loadResource(Rez.Strings.error_unauthorized) as String)
-                : (WatchUi.loadResource(Rez.Strings.error_network) as String);
-            setStatus(msg);
-            WatchUi.requestUpdate();
+            if (!_silentLoad) {
+                var msg = code == 401
+                    ? (WatchUi.loadResource(Rez.Strings.error_unauthorized) as String)
+                    : (WatchUi.loadResource(Rez.Strings.error_network) as String);
+                setStatus(msg);
+                WatchUi.requestUpdate();
+            }
             return;
         }
         applyRouteEta(data as Dictionary);
@@ -156,7 +172,7 @@ class RouteStopsView extends WatchUi.Menu2 {
     private function startAutoRefresh() as Void {
         stopAutoRefresh();
         _refreshTimer = new Timer.Timer();
-        _refreshTimer.start(method(:loadRoute), BusEtaConstants.AUTO_REFRESH_MS, true);
+        _refreshTimer.start(method(:onAutoRefresh), BusEtaConstants.AUTO_REFRESH_MS, true);
     }
 
     private function stopAutoRefresh() as Void {
