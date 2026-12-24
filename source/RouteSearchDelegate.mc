@@ -9,44 +9,44 @@ class RouteSearchView extends RouteSearchHub {
 
 class RouteSearchDelegate extends WatchUi.Menu2InputDelegate {
 
+    private var _hub as RouteSearchHub;
     private var _api as BusEtaApi or Null = null;
 
-    function initialize() {
+    function initialize(hub as RouteSearchHub) {
         Menu2InputDelegate.initialize();
+        _hub = hub;
         _api = new BusEtaApi();
     }
 
     function onSelect(item as MenuItem) as Void {
-        var hub = WatchUi.getCurrentView();
-        if (!(hub instanceof RouteSearchHub)) {
-            return;
-        }
-        var menu = hub as RouteSearchHub;
         var id = item.getId();
         if (id == :clear) {
-            menu.clearKeyword();
+            _hub.clearKeyword();
             WatchUi.requestUpdate();
             return;
         }
         if (id == :backspace) {
-            menu.backspace();
+            _hub.backspace();
             WatchUi.requestUpdate();
             return;
         }
         if (id == :search) {
-            if (menu.keyword.length() == 0) {
+            if (_hub.keyword.length() == 0) {
                 return;
             }
-            _api.searchRoutes(menu.keyword, method(:onSearchResponse));
+            _api.searchRoutes(_hub.keyword, method(:onSearchResponse));
             return;
         }
         if (id == :preview) {
             return;
         }
-        var label = item.getLabel().toString();
-        if (label != null && label.length() > 0) {
-            menu.appendChar(label);
-            WatchUi.requestUpdate();
+        var label = item.getLabel();
+        if (label != null) {
+            var ch = label.toString();
+            if (ch.length() > 0) {
+                _hub.appendChar(ch);
+                WatchUi.requestUpdate();
+            }
         }
     }
 
@@ -62,7 +62,8 @@ class RouteSearchDelegate extends WatchUi.Menu2InputDelegate {
                 }
             }
         }
-        WatchUi.pushView(new RouteSearchResultsMenu(routes), new RouteSearchResultsDelegate(routes), WatchUi.SLIDE_LEFT);
+        var resultsMenu = new RouteSearchResultsMenu(routes);
+        WatchUi.pushView(resultsMenu, new RouteSearchResultsDelegate(resultsMenu), WatchUi.SLIDE_LEFT);
     }
 
     function onBack() as Void {
@@ -86,13 +87,13 @@ class RouteSearchResultsMenu extends WatchUi.Menu2 {
             var r = _routes[i] as Dictionary;
             var name = JsonUtil.asString(r, "routeName");
             var dest = JsonUtil.asString(r, "destination");
-            var itemId = ("rs" + i.toString()) as Symbol;
+            var itemId = "rs" + i.toString();
             _indexByItemId.put(itemId, i);
             addItem(new WatchUi.MenuItem(name, dest, itemId, {}));
         }
     }
 
-    function indexFor(id as Symbol) as Number {
+    function indexFor(id as Lang.Object) as Number {
         var v = _indexByItemId.get(id);
         return v instanceof Number ? (v as Number) : -1;
     }
@@ -104,33 +105,26 @@ class RouteSearchResultsMenu extends WatchUi.Menu2 {
 
 class RouteSearchResultsDelegate extends WatchUi.Menu2InputDelegate {
 
-    private var _routes as Array<Dictionary>;
+    private var _menu as RouteSearchResultsMenu;
 
-    function initialize(routes as Array<Dictionary>) {
+    function initialize(menu as RouteSearchResultsMenu) {
         Menu2InputDelegate.initialize();
-        _routes = routes;
+        _menu = menu;
     }
 
     function onSelect(item as MenuItem) as Void {
-        var menu = WatchUi.getCurrentView();
-        if (!(menu instanceof RouteSearchResultsMenu)) {
+        var idx = _menu.indexFor(item.getId());
+        if (idx < 0 || idx >= _menu.routes().size()) {
             return;
         }
-        var idx = (menu as RouteSearchResultsMenu).indexFor(item.getId());
-        if (idx < 0 || idx >= _routes.size()) {
-            return;
-        }
-        var r = _routes[idx] as Dictionary;
+        var r = _menu.routes()[idx] as Dictionary;
         var routeUid = JsonUtil.asString(r, "routeUid");
         var routeName = JsonUtil.asString(r, "routeName");
         if (routeUid == null || routeName == null) {
             return;
         }
-        WatchUi.pushView(
-            new RouteStopsView(routeUid, routeName, 0),
-            new RouteStopsDelegate(routeUid, routeName, 0),
-            WatchUi.SLIDE_LEFT
-        );
+        var routeView = new RouteStopsView(routeUid, routeName, 0);
+        WatchUi.pushView(routeView, new RouteStopsDelegate(routeView), WatchUi.SLIDE_LEFT);
     }
 
     function onBack() as Void {

@@ -10,7 +10,10 @@ module JsonUtil {
         if (v == null) {
             return null;
         }
-        return v as String;
+        if (v instanceof String) {
+            return v as String;
+        }
+        return v.toString();
     }
 
     function asNumber(dict as Dictionary?, key as String) as Number? {

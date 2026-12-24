@@ -10,16 +10,18 @@ class HomeMenu extends WatchUi.Menu2 {
         rebuild();
     }
 
-    function resolveFavoriteId(itemId as Symbol) as String? {
+    function onShow() as Void {
+        rebuild();
+        WatchUi.requestUpdate();
+    }
+
+    function resolveFavoriteId(itemId as Lang.Object) as String? {
         return _favoriteIdByItemId.get(itemId) as String?;
     }
 
     function rebuild() as Void {
         _favoriteIdByItemId = {};
-        var items = getItems();
-        for (var r = items.size() - 1; r >= 0; r -= 1) {
-            removeItem(items[r] as WatchUi.MenuItem);
-        }
+        MenuUtil.clearMenu(self);
 
         var favorites = FavoriteStorage.loadAll();
         if (favorites.size() == 0) {
@@ -42,7 +44,7 @@ class HomeMenu extends WatchUi.Menu2 {
                     sub = stopName + " · " + sub;
                 }
                 var favId = fav.get("favoriteId") as String;
-                var itemId = ("fav" + i.toString()) as Symbol;
+                var itemId = "fav" + i.toString();
                 _favoriteIdByItemId.put(itemId, favId);
                 addItem(new WatchUi.MenuItem(label, sub, itemId, {}));
             }

@@ -28,7 +28,7 @@ class RouteSearchHub extends WatchUi.Menu2 {
     }
 
     function rebuild() as Void {
-        clearItems();
+        MenuUtil.clearMenu(self);
         var preview = keyword.length() > 0 ? keyword : (WatchUi.loadResource(Rez.Strings.search_hint) as String);
         addItem(new WatchUi.MenuItem(preview, null, :preview, {}));
 
@@ -48,13 +48,6 @@ class RouteSearchHub extends WatchUi.Menu2 {
     }
 
     private function addCharItem(ch as String) as Void {
-        addItem(new WatchUi.MenuItem(ch, null, ("ch_" + ch) as Symbol, {}));
-    }
-
-    private function clearItems() as Void {
-        var items = getItems();
-        for (var r = items.size() - 1; r >= 0; r -= 1) {
-            removeItem(items[r] as WatchUi.MenuItem);
-        }
+        addItem(new WatchUi.MenuItem(ch, null, "ch" + ch, {}));
     }
 }

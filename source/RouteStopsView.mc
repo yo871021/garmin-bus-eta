@@ -1,4 +1,3 @@
-import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.WatchUi;
 
@@ -8,13 +7,19 @@ class RouteStopsView extends WatchUi.Menu2 {
     private var _routeName as String;
     private var _direction as Number;
     private var _indexByItemId as Dictionary = {};
+    private var _api as BusEtaApi or Null = null;
 
     function initialize(routeUid as String, routeName as String, direction as Number) {
         _routeUid = routeUid;
         _routeName = routeName;
         _direction = direction;
+        _api = new BusEtaApi();
         Menu2.initialize({:title => _routeName});
         setStatus(WatchUi.loadResource(Rez.Strings.loading) as String);
+    }
+
+    function onShow() as Void {
+        loadRoute();
     }
 
     function routeUid() as String {
@@ -33,8 +38,26 @@ class RouteStopsView extends WatchUi.Menu2 {
         _direction = direction;
     }
 
+    function loadRoute() as Void {
+        setStatus(WatchUi.loadResource(Rez.Strings.loading) as String);
+        _api.fetchRouteEta(_routeUid, _direction, method(:onRouteResponse));
+    }
+
+    function onRouteResponse(code as Number, data as Lang.Object?) as Void {
+        if (code != 200 || !(data instanceof Dictionary)) {
+            var msg = code == 401
+                ? (WatchUi.loadResource(Rez.Strings.error_unauthorized) as String)
+                : (WatchUi.loadResource(Rez.Strings.error_network) as String);
+            setStatus(msg);
+            WatchUi.requestUpdate();
+            return;
+        }
+        applyRouteEta(data as Dictionary);
+        WatchUi.requestUpdate();
+    }
+
     function setStatus(message as String) as Void {
-        clearItems();
+        MenuUtil.clearMenu(self);
         addItem(new WatchUi.MenuItem(message, null, :status, {}));
     }
 
@@ -61,7 +84,7 @@ class RouteStopsView extends WatchUi.Menu2 {
             }
         }
 
-        clearItems();
+        MenuUtil.clearMenu(self);
         _indexByItemId = {};
 
         if (stops != null) {
@@ -87,13 +110,13 @@ class RouteStopsView extends WatchUi.Menu2 {
                     var etaLabel = EtaText.formatEtaLine(status, etaSec, null);
                     sub = marker + (plate != null ? " " + plate + " " : " ") + etaLabel;
                 } else {
-                    var status = JsonUtil.asString(sd, "status");
+                    var stopStatus = JsonUtil.asString(sd, "status");
                     var etaSec = JsonUtil.asNumber(sd, "etaSec");
-                    if (status != null || etaSec != null) {
-                        sub = EtaText.formatEtaLine(status, etaSec, null);
+                    if (stopStatus != null || etaSec != null) {
+                        sub = EtaText.formatEtaLine(stopStatus, etaSec, null);
                     }
                 }
-                var itemId = ("st" + i.toString()) as Symbol;
+                var itemId = "st" + i.toString();
                 _indexByItemId.put(itemId, i);
                 addItem(new WatchUi.MenuItem(stopName, sub.length() > 0 ? sub : null, itemId, {}));
             }
@@ -115,12 +138,5 @@ class RouteStopsView extends WatchUi.Menu2 {
                 {}
             )
         );
-    }
-
-    private function clearItems() as Void {
-        var items = getItems();
-        for (var r = items.size() - 1; r >= 0; r -= 1) {
-            removeItem(items[r] as WatchUi.MenuItem);
-        }
     }
 }

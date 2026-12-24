@@ -78,7 +78,7 @@ class SyncView extends WatchUi.View {
         stopPolling();
         WatchUi.requestUpdate();
         var home = new HomeMenu();
-        WatchUi.switchToView(home, new HomeMenuDelegate(), WatchUi.SLIDE_LEFT);
+        WatchUi.switchToView(home, new HomeMenuDelegate(home), WatchUi.SLIDE_LEFT);
     }
 
     private function startPolling() as Void {
@@ -105,7 +105,7 @@ class SyncView extends WatchUi.View {
         dc.drawText(w / 2, 40, Graphics.FONT_SMALL, hint, Graphics.TEXT_JUSTIFY_CENTER);
 
         var codeText = _code.length() > 0 ? _code : "------";
-        dc.drawText(w / 2, w / 2, Graphics.FONT_NUMBER_HOT, codeText, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(w / 2, w / 2, Graphics.FONT_LARGE, codeText, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
         dc.drawText(w / 2, dc.getHeight() - 70, Graphics.FONT_TINY, _status, Graphics.TEXT_JUSTIFY_CENTER);
         var check = WatchUi.loadResource(Rez.Strings.sync_check) as String;
@@ -115,15 +115,15 @@ class SyncView extends WatchUi.View {
 
 class SyncDelegate extends WatchUi.BehaviorDelegate {
 
-    function initialize() {
+    private var _view as SyncView;
+
+    function initialize(view as SyncView) {
         BehaviorDelegate.initialize();
+        _view = view;
     }
 
     function onSelect() as Boolean {
-        var view = WatchUi.getCurrentView();
-        if (view instanceof SyncView) {
-            (view as SyncView).pollOnce();
-        }
+        _view.pollOnce();
         return true;
     }
 

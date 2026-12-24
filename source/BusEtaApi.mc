@@ -1,6 +1,5 @@
 import Toybox.Communications;
 import Toybox.Lang;
-import Toybox.WatchUi;
 
 typedef ApiCallback as Lang.Method(responseCode as Number, data as Lang.Object?) as Void;
 
@@ -9,46 +8,54 @@ class BusEtaApi {
     private var _requestType as Symbol or Null = null;
     private var _callback as ApiCallback or Null = null;
 
+    private var _jsonGetOptions as {
+        :method => Communications.HTTP_REQUEST_METHOD_GET,
+        :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON,
+    };
+
     function initialize() {
     }
 
     function fetchStopEta(stopUid as String, callback as ApiCallback) as Void {
-        _requestType = :stopEta;
-        _callback = callback;
+        beginRequest(:stopEta, callback);
         var url = BusEtaConstants.API_BASE + "/api/v1/stops/" + stopUid + "/eta";
-        Communications.makeWebRequest(url, null, {:responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON}, method(:onResponse));
+        Communications.makeWebRequest(url, {}, _jsonGetOptions, method(:onResponse));
     }
 
-    function fetchNearby(lat as Float, lon as Float, callback as ApiCallback) as Void {
-        _requestType = :nearby;
-        _callback = callback;
-        var url = BusEtaConstants.API_BASE + "/api/v1/stops/nearby?lat=" + lat.format("%.6f") + "&lon=" + lon.format("%.6f") + "&radius=" + BusEtaConstants.NEARBY_RADIUS_M;
-        Communications.makeWebRequest(url, null, {:responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON}, method(:onResponse));
+    function fetchNearby(lat as Double, lon as Double, callback as ApiCallback) as Void {
+        beginRequest(:nearby, callback);
+        var url = BusEtaConstants.API_BASE + "/api/v1/stops/nearby";
+        var params = {
+            "lat" => lat,
+            "lon" => lon,
+            "radius" => BusEtaConstants.NEARBY_RADIUS_M,
+        } as Dictionary;
+        Communications.makeWebRequest(url, params, _jsonGetOptions, method(:onResponse));
     }
 
     function searchRoutes(keyword as String, callback as ApiCallback) as Void {
-        _requestType = :routeSearch;
-        _callback = callback;
-        var url = BusEtaConstants.API_BASE + "/api/v1/routes/search?keyword=" + uriEncode(keyword);
-        Communications.makeWebRequest(url, null, {:responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON}, method(:onResponse));
+        beginRequest(:routeSearch, callback);
+        var url = BusEtaConstants.API_BASE + "/api/v1/routes/search";
+        var params = { "keyword" => keyword } as Dictionary;
+        Communications.makeWebRequest(url, params, _jsonGetOptions, method(:onResponse));
     }
 
     function fetchRouteEta(routeUid as String, direction as Number, callback as ApiCallback) as Void {
-        _requestType = :routeEta;
-        _callback = callback;
-        var url = BusEtaConstants.API_BASE + "/api/v1/routes/uid/" + routeUid + "/eta?direction=" + direction.format("%d");
-        Communications.makeWebRequest(url, null, {:responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON}, method(:onResponse));
+        beginRequest(:routeEta, callback);
+        var url = BusEtaConstants.API_BASE + "/api/v1/routes/uid/" + routeUid + "/eta";
+        var params = { "direction" => direction } as Dictionary;
+        Communications.makeWebRequest(url, params, _jsonGetOptions, method(:onResponse));
     }
 
     function createSyncSession(callback as ApiCallback) as Void {
-        _requestType = :syncCreate;
-        _callback = callback;
+        beginRequest(:syncCreate, callback);
         var url = BusEtaConstants.API_BASE + "/api/v1/sync/sessions";
         Communications.makeWebRequest(
             url,
             {},
             {
-                :method => Communications.REQUEST_POST,
+                :method => Communications.HTTP_REQUEST_METHOD_POST,
+                :headers => { "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON },
                 :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON,
             },
             method(:onResponse)
@@ -56,22 +63,22 @@ class BusEtaApi {
     }
 
     function fetchSyncSession(code as String, callback as ApiCallback) as Void {
-        _requestType = :syncFetch;
-        _callback = callback;
+        beginRequest(:syncFetch, callback);
         var url = BusEtaConstants.API_BASE + "/api/v1/sync/sessions/" + code;
-        Communications.makeWebRequest(url, null, {:responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON}, method(:onResponse));
+        Communications.makeWebRequest(url, {}, _jsonGetOptions, method(:onResponse));
+    }
+
+    private function beginRequest(requestType as Symbol, callback as ApiCallback) as Void {
+        _requestType = requestType;
+        _callback = callback;
     }
 
     function onResponse(responseCode as Number, data as Dictionary or String or Null) as Void {
-        if (_callback != null) {
-            _callback.call([responseCode, data]);
-        }
+        var cb = _callback;
         _callback = null;
         _requestType = null;
-    }
-
-    private function uriEncode(text as String) as String {
-        // Minimal encoding for route keywords (digits, Chinese, prefixes).
-        return text;
+        if (cb != null) {
+            cb.invoke(responseCode, data);
+        }
     }
 }

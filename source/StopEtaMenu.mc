@@ -7,16 +7,22 @@ class StopEtaMenu extends WatchUi.Menu2 {
     var _hasFavorite as Boolean;
     private var _etaRows as Array<Dictionary> = [];
     private var _indexByItemId as Dictionary = {};
+    private var _api as BusEtaApi or Null = null;
 
     function initialize(context as Dictionary, hasFavorite as Boolean) {
         _context = context;
         _hasFavorite = hasFavorite;
+        _api = new BusEtaApi();
         var title = context.get("customName") as String;
         if (title == null || title.length() == 0) {
             title = context.get("stopName") as String;
         }
         Menu2.initialize({:title => title});
         setStatus(WatchUi.loadResource(Rez.Strings.loading) as String);
+    }
+
+    function onShow() as Void {
+        loadEta();
     }
 
     function context() as Dictionary {
@@ -31,12 +37,37 @@ class StopEtaMenu extends WatchUi.Menu2 {
         _hasFavorite = hasFavorite;
     }
 
+    function replaceContext(favorite as Dictionary) as Void {
+        _context = favorite;
+        setHasFavorite(true);
+        rebuildList();
+    }
+
     function etaRows() as Array<Dictionary> {
         return _etaRows;
     }
 
+    function loadEta() as Void {
+        setStatus(WatchUi.loadResource(Rez.Strings.loading) as String);
+        var stopUid = _context.get("stopUid") as String;
+        _api.fetchStopEta(stopUid, method(:onEtaResponse));
+    }
+
+    function onEtaResponse(code as Number, data as Lang.Object?) as Void {
+        if (code != 200 || !(data instanceof Dictionary)) {
+            var msg = code == 401
+                ? (WatchUi.loadResource(Rez.Strings.error_unauthorized) as String)
+                : (WatchUi.loadResource(Rez.Strings.error_network) as String);
+            setStatus(msg);
+            WatchUi.requestUpdate();
+            return;
+        }
+        applyStopEta(data as Dictionary);
+        WatchUi.requestUpdate();
+    }
+
     function setStatus(message as String) as Void {
-        clearItems();
+        MenuUtil.clearMenu(self);
         addItem(new WatchUi.MenuItem(message, null, :status, {}));
     }
 
@@ -99,8 +130,7 @@ class StopEtaMenu extends WatchUi.Menu2 {
     }
 
     function rebuildList() as Void {
-        // Rebuild route rows and action items (e.g. after adding a favorite).
-        clearItems();
+        MenuUtil.clearMenu(self);
         if (_etaRows.size() == 0) {
             addItem(new WatchUi.MenuItem("—", null, :empty, {}));
         } else {
@@ -113,7 +143,7 @@ class StopEtaMenu extends WatchUi.Menu2 {
                 if (dest != null && dest.length() > 0) {
                     sub = etaLabel + " · " + dest;
                 }
-                var itemId = ("rt" + i.toString()) as Symbol;
+                var itemId = "rt" + i.toString();
                 _indexByItemId.put(itemId, i);
                 addItem(new WatchUi.MenuItem(routeName, sub, itemId, {}));
             }
@@ -159,14 +189,7 @@ class StopEtaMenu extends WatchUi.Menu2 {
         }
     }
 
-    private function clearItems() as Void {
-        var items = getItems();
-        for (var r = items.size() - 1; r >= 0; r -= 1) {
-            removeItem(items[r] as WatchUi.MenuItem);
-        }
-    }
-
-    function rowIndexFromId(id as Symbol) as Number {
+    function rowIndexFromId(id as Lang.Object) as Number {
         var idx = _indexByItemId.get(id);
         if (idx instanceof Number) {
             return idx as Number;

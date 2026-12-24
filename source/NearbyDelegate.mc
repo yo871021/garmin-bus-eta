@@ -14,30 +14,27 @@ class NearbyDelegate extends WatchUi.BehaviorDelegate {
 
 class NearbyMenuDelegate extends WatchUi.Menu2InputDelegate {
 
-    private var _stops as Array<Dictionary>;
+    private var _menu as NearbyMenu;
 
-    function initialize(stops as Array<Dictionary>) {
+    function initialize(menu as NearbyMenu) {
         Menu2InputDelegate.initialize();
-        _stops = stops;
+        _menu = menu;
     }
 
     function onSelect(item as MenuItem) as Void {
-        var menu = WatchUi.getCurrentView();
-        if (!(menu instanceof NearbyMenu)) {
+        var idx = _menu.indexFor(item.getId());
+        if (idx < 0 || idx >= _menu.stops().size()) {
             return;
         }
-        var idx = (menu as NearbyMenu).indexFor(item.getId());
-        if (idx < 0 || idx >= _stops.size()) {
-            return;
-        }
-        var stop = _stops[idx] as Dictionary;
+        var stop = _menu.stops()[idx] as Dictionary;
         var ctx = {
             "stopUid" => JsonUtil.asString(stop, "stopUid"),
             "stopName" => JsonUtil.asString(stop, "stopName"),
             "city" => JsonUtil.asString(stop, "city"),
             "customName" => JsonUtil.asString(stop, "stopName"),
         } as Dictionary;
-        WatchUi.pushView(new StopEtaMenu(ctx, false), new StopEtaDelegate(ctx, false), WatchUi.SLIDE_LEFT);
+        var etaMenu = new StopEtaMenu(ctx, false);
+        WatchUi.pushView(etaMenu, new StopEtaDelegate(etaMenu), WatchUi.SLIDE_LEFT);
     }
 
     function onBack() as Void {

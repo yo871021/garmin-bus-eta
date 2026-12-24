@@ -15,7 +15,8 @@ class bus_etaApp extends Application.AppBase {
     }
 
     function getInitialView() as [Views] or [Views, InputDelegates] {
-        return [ new HomeMenu(), new HomeMenuDelegate() ];
+        var home = new HomeMenu();
+        return [ home, new HomeMenuDelegate(home) ];
     }
 }
 

@@ -17,7 +17,7 @@ class NearbyMenu extends WatchUi.Menu2 {
     }
 
     function rebuild() as Void {
-        clearItems();
+        MenuUtil.clearMenu(self);
         _indexByItemId = {};
         for (var i = 0; i < _stops.size(); i += 1) {
             var s = _stops[i] as Dictionary;
@@ -40,21 +40,14 @@ class NearbyMenu extends WatchUi.Menu2 {
                     sub = sub.length() > 0 ? sub + " · " + routeHint : routeHint;
                 }
             }
-            var itemId = ("nb" + i.toString()) as Symbol;
+            var itemId = "nb" + i.toString();
             _indexByItemId.put(itemId, i);
             addItem(new WatchUi.MenuItem(name, sub.length() > 0 ? sub : null, itemId, {}));
         }
     }
 
-    function indexFor(id as Symbol) as Number {
+    function indexFor(id as Lang.Object) as Number {
         var v = _indexByItemId.get(id);
         return v instanceof Number ? (v as Number) : -1;
-    }
-
-    private function clearItems() as Void {
-        var items = getItems();
-        for (var r = items.size() - 1; r >= 0; r -= 1) {
-            removeItem(items[r] as WatchUi.MenuItem);
-        }
     }
 }

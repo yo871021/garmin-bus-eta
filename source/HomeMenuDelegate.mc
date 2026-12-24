@@ -3,8 +3,11 @@ import Toybox.WatchUi;
 
 class HomeMenuDelegate extends WatchUi.Menu2InputDelegate {
 
-    function initialize() {
+    private var _menu as HomeMenu;
+
+    function initialize(menu as HomeMenu) {
         Menu2InputDelegate.initialize();
+        _menu = menu;
     }
 
     function onSelect(item as MenuItem) as Void {
@@ -14,25 +17,25 @@ class HomeMenuDelegate extends WatchUi.Menu2InputDelegate {
             return;
         }
         if (id == BusEtaConstants.ID_SEARCH_ROUTE) {
-            WatchUi.pushView(new RouteSearchView(), new RouteSearchDelegate(), WatchUi.SLIDE_LEFT);
+            var hub = new RouteSearchView();
+            WatchUi.pushView(hub, new RouteSearchDelegate(hub), WatchUi.SLIDE_LEFT);
             return;
         }
         if (id == BusEtaConstants.ID_SYNC) {
-            WatchUi.pushView(new SyncView(), new SyncDelegate(), WatchUi.SLIDE_LEFT);
+            var syncView = new SyncView();
+            WatchUi.pushView(syncView, new SyncDelegate(syncView), WatchUi.SLIDE_LEFT);
             return;
         }
         if (id == :empty) {
             return;
         }
 
-        var menu = WatchUi.getCurrentView();
-        if (menu instanceof HomeMenu) {
-            var favId = (menu as HomeMenu).resolveFavoriteId(id);
-            if (favId != null) {
-                var fav = FavoriteStorage.getById(favId);
-                if (fav != null) {
-                    WatchUi.pushView(new StopEtaMenu(fav, true), new StopEtaDelegate(fav, true), WatchUi.SLIDE_LEFT);
-                }
+        var favId = _menu.resolveFavoriteId(id);
+        if (favId != null) {
+            var fav = FavoriteStorage.getById(favId);
+            if (fav != null) {
+                var etaMenu = new StopEtaMenu(fav, true);
+                WatchUi.pushView(etaMenu, new StopEtaDelegate(etaMenu), WatchUi.SLIDE_LEFT);
             }
         }
     }

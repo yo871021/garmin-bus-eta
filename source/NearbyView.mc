@@ -72,7 +72,8 @@ class NearbyView extends WatchUi.View {
             return;
         }
         WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
-        WatchUi.pushView(new NearbyMenu(rows), new NearbyMenuDelegate(rows), WatchUi.SLIDE_LEFT);
+        var nearbyMenu = new NearbyMenu(rows);
+        WatchUi.pushView(nearbyMenu, new NearbyMenuDelegate(nearbyMenu), WatchUi.SLIDE_LEFT);
     }
 
     function onUpdate(dc as Dc) as Void {
