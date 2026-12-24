@@ -261,7 +261,7 @@ def test_route_filter() -> None:
 
 def test_constants_and_strings() -> None:
     constants = (ROOT / "source" / "Constants.mc").read_text()
-    assert "AUTO_REFRESH_MS = 20000" in constants
+    assert "AUTO_REFRESH_MS = 10000" in constants
     assert "WEB_BASE = \"https://icy-desert-09000fd00.8.azurestaticapps.net\"" in constants
     assert "ID_SEARCH_ROUTE" not in constants
     assert "QR_QUIET_ZONE = 4" in constants
@@ -272,15 +272,24 @@ def test_constants_and_strings() -> None:
     assert "favoriteStops" not in constants
     assert "favoriteRoutes" not in constants
 
+    manifest = (ROOT / "manifest.xml").read_text()
+    assert 'version="0.2.4"' in manifest
+
     eng = (ROOT / "resources" / "strings" / "strings.xml").read_text()
     zht = (ROOT / "resources-zht" / "strings" / "strings.xml").read_text()
     assert ">Bus ETA TW<" in eng
     assert "$1$ stops" in eng
     assert "sync_waking" in eng and "sync_retrying" in eng
     assert "filtered_routes_count" in eng and "Filtered $1$ routes" in eng
+    assert "sync_confirm_done" in eng and "route_actions_title" in eng
+    assert "toward_destination" in eng and "switch_direction_hint" in eng
     assert "喚醒伺服器中" in zht and "重試中" in zht
     assert ">回程<" in zht and "返程" not in zht
     assert "已篩選 $1$ 條路線" in zht
+    assert "是否已完成設置？" in zht
+    assert "路線操作" in zht
+    assert "切換去／回程" in zht
+    assert "往 $1$" in zht
 
     # Compile-safety: no explicit local `as Type` on the previously failing lines.
     for rel, needle in (
@@ -308,6 +317,14 @@ def test_constants_and_strings() -> None:
     assert "onSelect" in sync
     assert "fillRectangle" in sync
     assert "toCharArray" in sync
+    # Exit confirmation: ❌ stay / ✅ DELETE then pop.
+    assert "WatchUi.Confirmation" in sync
+    assert "CONFIRM_YES" in sync
+    assert "CONFIRM_NO" in sync
+    assert "sync_confirm_done" in sync
+    assert "closeSessionAndExit" in sync
+    assert "closeSyncSession" in sync
+    assert "hasActiveSession" in sync
     # QR path: only the 6-char code — no second _status line under the square.
     qr_paint = re.search(
         r"var rows = _qrRows as Array<String>;.*?^    \}",
@@ -315,7 +332,7 @@ def test_constants_and_strings() -> None:
         re.S | re.M,
     )
     assert qr_paint is not None, "QR paint block not found"
-    assert "_code" in qr_paint.group(0)
+    assert "codeLabel" in qr_paint.group(0) or "_code" in qr_paint.group(0)
     assert "drawText" in qr_paint.group(0)
     assert not re.search(r"drawText\([^;]*_status", qr_paint.group(0)), (
         "QR path must not draw _status under the code (user: only 6-char code)"
@@ -393,13 +410,41 @@ def test_constants_and_strings() -> None:
         "function onResponse(responseCode as Number, data as Dictionary or String or Null)"
         in api
     )
+    # Watch heartbeat query param + DELETE close.
+    assert '"client" => "watch"' in api or "'client' => 'watch'" in api
+    assert "closeSyncSession" in api
+    assert "HTTP_REQUEST_METHOD_DELETE" in api
+    fetch_sync = re.search(
+        r"function fetchSyncSession\(.*?^    \}",
+        api,
+        re.S | re.M,
+    )
+    assert fetch_sync is not None, "fetchSyncSession not found"
+    assert '"client"' in fetch_sync.group(0) and "watch" in fetch_sync.group(0), (
+        "fetchSyncSession must pass client=watch heartbeat param"
+    )
+    close_sync = re.search(
+        r"function closeSyncSession\(.*?^    \}",
+        api,
+        re.S | re.M,
+    )
+    assert close_sync is not None, "closeSyncSession not found"
+    assert "HTTP_REQUEST_METHOD_DELETE" in close_sync.group(0)
 
     stop_eta = (ROOT / "source" / "StopEtaMenu.mc").read_text()
     route_stops = (ROOT / "source" / "RouteStopsView.mc").read_text()
+    route_delegate = (ROOT / "source" / "RouteStopsDelegate.mc").read_text()
     assert "loadEta(true)" in stop_eta or "onAutoRefresh" in stop_eta
     assert "_requestInFlight" in stop_eta and "_silentLoad" in stop_eta
     assert "_requestInFlight" in route_stops and "onAutoRefresh" in route_stops
     assert "JsonUtil.asString" in stop_eta
+    # Route stops list is stops-only; switch/refresh live in START action menu.
+    assert "ID_SWITCH_DIR" not in route_stops
+    assert "ID_REFRESH" not in route_stops
+    assert "RouteStopsActionDelegate" in route_delegate
+    assert "route_actions_title" in route_delegate
+    assert "ID_SWITCH_DIR" in route_delegate and "ID_REFRESH" in route_delegate
+    assert "AUTO_REFRESH_MS" in stop_eta and "AUTO_REFRESH_MS" in route_stops
 
     route_filter = (ROOT / "source" / "RouteFilterMenu.mc").read_text()
     assert "matchesRouteFilterDir" in route_filter

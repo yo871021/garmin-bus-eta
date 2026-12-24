@@ -7,7 +7,7 @@ module BusEtaConstants {
     const STORAGE_FAV_STOPS = "favStops";
     const STORAGE_FAV_ROUTES = "favRoutes";
     const NEARBY_RADIUS_M = 500;
-    const AUTO_REFRESH_MS = 20000;
+    const AUTO_REFRESH_MS = 10000;
     const SYNC_POLL_MS = 4000;
     const SYNC_CREATE_RETRY_MS = 2000;
     const QR_QUIET_ZONE = 4;

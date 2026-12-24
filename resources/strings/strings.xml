@@ -33,6 +33,10 @@
     <string id="direction_outbound">Outbound</string>
     <string id="direction_inbound">Inbound</string>
     <string id="switch_direction">Switch direction</string>
+    <string id="switch_direction_hint">Toggle outbound/inbound</string>
+    <string id="toward_destination">To $1$</string>
+    <string id="route_actions_title">Route actions</string>
+    <string id="sync_confirm_done">Finished setup?</string>
     <string id="eta_arriving">Arriving</string>
     <string id="eta_not_departed">Not departed</string>
     <string id="eta_last_departed">Last bus gone</string>

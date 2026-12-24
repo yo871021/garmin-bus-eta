@@ -5,7 +5,7 @@ import Toybox.WatchUi;
 
 class SyncView extends WatchUi.View {
 
-    private var _code as String = "";
+    private var _code as String or Null = null;
     private var _status as String;
     private var _api as BusEtaApi or Null = null;
     private var _timer as Timer.Timer or Null = null;
@@ -25,7 +25,12 @@ class SyncView extends WatchUi.View {
 
     function onShow() as Void {
         _isActive = true;
-        startSession();
+        // Resume existing session after Confirmation NO; only create once.
+        if (_code == null) {
+            startSession();
+        } else if ((_code as String).length() >= 6) {
+            startPolling();
+        }
     }
 
     function onHide() as Void {
@@ -34,11 +39,19 @@ class SyncView extends WatchUi.View {
         stopRetryTimer();
     }
 
+    function hasActiveSession() as Boolean {
+        return _code != null && (_code as String).length() >= 6;
+    }
+
+    function sessionCode() as String or Null {
+        return _code;
+    }
+
     //! Public so SyncDelegate can re-request a session after cold-start failure.
     function startSession() as Void {
         stopPolling();
         stopRetryTimer();
-        _code = "";
+        _code = null;
         _qrRows = null;
         _lastAppliedVersion = 0;
         _createAttempt = 0;
@@ -46,6 +59,23 @@ class SyncView extends WatchUi.View {
         _status = WatchUi.loadResource(Rez.Strings.loading) as String;
         WatchUi.requestUpdate();
         requestCreateSession();
+    }
+
+    //! Stop polling, DELETE the session (marks CLOSED), then pop this view.
+    function closeSessionAndExit() as Void {
+        var code = _code;
+        stopPolling();
+        stopRetryTimer();
+        _isActive = false;
+        _code = null;
+        if (code != null && (code as String).length() >= 6) {
+            _api.closeSyncSession(code as String, method(:onCloseResponse));
+        }
+        WatchUi.popView(WatchUi.SLIDE_RIGHT);
+    }
+
+    function onCloseResponse(code as Number, data as Lang.Object?) as Void {
+        // Fire-and-forget: web polls status and shows 已斷線 when CLOSED.
     }
 
     private function requestCreateSession() as Void {
@@ -112,11 +142,11 @@ class SyncView extends WatchUi.View {
     }
 
     function pollOnce() as Void {
-        if (!_isActive || _code.length() == 0 || _polling) {
+        if (!_isActive || _code == null || (_code as String).length() == 0 || _polling) {
             return;
         }
         _polling = true;
-        _api.fetchSyncSession(_code, method(:onFetchResponse));
+        _api.fetchSyncSession(_code as String, method(:onFetchResponse));
     }
 
     function onFetchResponse(code as Number, data as Lang.Object?) as Void {
@@ -143,6 +173,8 @@ class SyncView extends WatchUi.View {
                 _status = WatchUi.loadResource(Rez.Strings.sync_success) as String;
             }
         } else if (status != null && status.toUpper().equals("PENDING")) {
+            _status = WatchUi.loadResource(Rez.Strings.sync_pending) as String;
+        } else if (status != null && status.toUpper().equals("WAITING")) {
             _status = WatchUi.loadResource(Rez.Strings.sync_pending) as String;
         }
 
@@ -200,15 +232,18 @@ class SyncView extends WatchUi.View {
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
 
+        var codeLabel = _code;
+        var codeLen = codeLabel != null ? (codeLabel as String).length() : 0;
+
         if (_qrRows == null) {
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            if (_code.length() >= 6) {
+            if (codeLen >= 6) {
                 // qrRows absent/invalid: show the 6-char code for manual entry.
                 dc.drawText(
                     w / 2,
                     h / 2 - 14,
                     Graphics.FONT_MEDIUM,
-                    _code,
+                    codeLabel as String,
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
                 );
                 dc.drawText(
@@ -281,8 +316,14 @@ class SyncView extends WatchUi.View {
 
         // QR path: only the 6-char code under the square (no status line).
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        if (_code.length() >= 6 && labelY + 16 < h) {
-            dc.drawText(w / 2, labelY, Graphics.FONT_TINY, _code, Graphics.TEXT_JUSTIFY_CENTER);
+        if (codeLen >= 6 && labelY + 16 < h) {
+            dc.drawText(
+                w / 2,
+                labelY,
+                Graphics.FONT_TINY,
+                codeLabel as String,
+                Graphics.TEXT_JUSTIFY_CENTER
+            );
         }
     }
 }
@@ -297,6 +338,17 @@ class SyncDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onBack() as Boolean {
+        if (_view.hasActiveSession()) {
+            var dialog = new WatchUi.Confirmation(
+                WatchUi.loadResource(Rez.Strings.sync_confirm_done) as String
+            );
+            WatchUi.pushView(
+                dialog,
+                new SyncExitConfirmDelegate(_view),
+                WatchUi.SLIDE_IMMEDIATE
+            );
+            return true;
+        }
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
         return true;
     }
@@ -304,6 +356,29 @@ class SyncDelegate extends WatchUi.BehaviorDelegate {
     //! START / SELECT: retry session creation after network / cold-start failure.
     function onSelect() as Boolean {
         _view.startSession();
+        return true;
+    }
+}
+
+class SyncExitConfirmDelegate extends WatchUi.ConfirmationDelegate {
+
+    private var _view as SyncView;
+
+    function initialize(view as SyncView) {
+        ConfirmationDelegate.initialize();
+        _view = view;
+    }
+
+    function onResponse(response as WatchUi.Confirm) as Boolean {
+        // Pop the Confirmation first so SyncView is top again.
+        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+        if (response == WatchUi.CONFIRM_NO) {
+            // Stay on QR screen — SyncView.onShow resumes polling.
+            return true;
+        }
+        if (response == WatchUi.CONFIRM_YES) {
+            _view.closeSessionAndExit();
+        }
         return true;
     }
 }

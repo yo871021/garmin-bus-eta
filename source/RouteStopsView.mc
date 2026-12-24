@@ -7,16 +7,26 @@ class RouteStopsView extends WatchUi.Menu2 {
     private var _routeUid as String;
     private var _routeName as String;
     private var _direction as Number;
+    private var _departure as String or Null = null;
+    private var _destination as String or Null = null;
     private var _indexByItemId as Dictionary = {};
     private var _api as BusEtaApi or Null = null;
     private var _refreshTimer as Timer.Timer or Null = null;
     private var _requestInFlight as Boolean = false;
     private var _silentLoad as Boolean = false;
 
-    function initialize(routeUid as String, routeName as String, direction as Number) {
+    function initialize(
+        routeUid as String,
+        routeName as String,
+        direction as Number,
+        departure as String or Null,
+        destination as String or Null
+    ) {
         _routeUid = routeUid;
         _routeName = routeName;
         _direction = direction;
+        _departure = departure;
+        _destination = destination;
         _api = new BusEtaApi();
         Menu2.initialize({:title => titled()});
         setStatus(WatchUi.loadResource(Rez.Strings.loading) as String);
@@ -45,6 +55,23 @@ class RouteStopsView extends WatchUi.Menu2 {
 
     function setDirection(direction as Number) as Void {
         _direction = direction;
+    }
+
+    //! Destination of the *other* direction (for "往 XX" switch subtitle).
+    function otherDirectionDest() as String or Null {
+        if (_direction == 0) {
+            return _departure;
+        }
+        return _destination;
+    }
+
+    function switchDirectionSubtitle() as String {
+        var other = otherDirectionDest();
+        if (other != null && other.length() > 0) {
+            var template = WatchUi.loadResource(Rez.Strings.toward_destination) as String;
+            return Lang.format(template, [other]);
+        }
+        return WatchUi.loadResource(Rez.Strings.switch_direction_hint) as String;
     }
 
     private function titled() as String {
@@ -113,6 +140,21 @@ class RouteStopsView extends WatchUi.Menu2 {
             }
         }
 
+        // Learn endpoints from the last stop of the current direction.
+        if (stops != null && stops.size() > 0) {
+            var lastStop = stops[stops.size() - 1];
+            if (lastStop instanceof Dictionary) {
+                var lastName = JsonUtil.asString(lastStop as Dictionary, "stopName");
+                if (lastName != null && lastName.length() > 0) {
+                    if (_direction == 0) {
+                        _destination = lastName;
+                    } else {
+                        _departure = lastName;
+                    }
+                }
+            }
+        }
+
         MenuUtil.clearMenu(self);
         _indexByItemId = {};
 
@@ -150,23 +192,7 @@ class RouteStopsView extends WatchUi.Menu2 {
                 addItem(new WatchUi.MenuItem(stopName, sub.length() > 0 ? sub : null, itemId, {}));
             }
         }
-
-        addItem(
-            new WatchUi.MenuItem(
-                WatchUi.loadResource(Rez.Strings.switch_direction) as String,
-                EtaText.directionLabel(_direction),
-                BusEtaConstants.ID_SWITCH_DIR,
-                {}
-            )
-        );
-        addItem(
-            new WatchUi.MenuItem(
-                WatchUi.loadResource(Rez.Strings.refresh) as String,
-                null,
-                BusEtaConstants.ID_REFRESH,
-                {}
-            )
-        );
+        // Stops only — direction / refresh live in the START action menu.
     }
 
     private function startAutoRefresh() as Void {

@@ -111,7 +111,15 @@ class FavoriteRoutesDelegate extends WatchUi.Menu2InputDelegate {
         if (dir == null) {
             dir = 0;
         }
-        var routeView = new RouteStopsView(routeUid, routeName, dir as Number);
+        var departure = JsonUtil.asString(route, "departure");
+        var destination = JsonUtil.asString(route, "destination");
+        var routeView = new RouteStopsView(
+            routeUid,
+            routeName,
+            dir as Number,
+            departure,
+            destination
+        );
         WatchUi.pushView(routeView, new RouteStopsDelegate(routeView), WatchUi.SLIDE_LEFT);
     }
 
