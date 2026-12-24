@@ -2,7 +2,7 @@
 
 Garmin Connect IQ 手錶應用程式，連線至公開的 [bus-eta-api](https://bus-eta-api.kindisland-73c7bf0e.eastasia.azurecontainerapps.io)，在 **Garmin Descent Mk3**（`descentmk343mm` / `descentmk351mm`）上查詢公車到站、常用站牌／車次與附近站牌。
 
-## 功能摘要（v0.2）
+## 功能摘要（v0.2.3）
 
 主選單固定 4 項：
 
@@ -15,7 +15,7 @@ Garmin Connect IQ 手錶應用程式，連線至公開的 [bus-eta-api](https://
 
 - 前景自動重新整理：站牌 ETA／路線站序每 **20 秒**（僅 `onShow` 啟動、`onHide` 停止）
 - 路線篩選相容 web 的 `routeUid:direction`（例如 `TPE16111:0`）
-- 路線站序標題與「切換方向」顯示目前 **去程／返程**
+- 路線站序標題與「切換方向」顯示目前 **去程／回程**
 - QR 在 API 端編碼；手錶只繪製 `qrRows`（無 on-device QR 數學，避免 Descent Mk3 `IQ!`）
 
 ## 專案結構
@@ -100,10 +100,14 @@ python3 tools/verify_v02.py
 
 `POST /api/v1/sync/sessions` 的 `qrRows` 為 `qrSize` 條字串，每條長度 `qrSize`，`'1'`＝深色模組、`'0'`＝淺色（不含 quiet zone；手錶端加 `QR_QUIET_ZONE = 4`）。若欄位缺失或無效，畫面改顯示 6 碼同步碼，不會崩潰。
 
-## 本機儲存
+## 本機儲存與同步契約（單一 schema，無舊鍵 fallback）
 
-- `favoriteStops`（相容舊鍵 `favStops`）
-- `favoriteRoutes`（由同步寫入，主選單「常用車次」讀取）
+裝置 Storage 與 `POST /api/v1/sync/sessions` payload 皆只使用：
+
+- **`favStops`**：`favoriteId`, `customName`, `stopUid`, `stopName`, `city`, `direction`, `routeUids`
+- **`favRoutes`**：`favoriteId`, `customName`, `routeUid`, `routeName`, `city`, `departure`, `destination`, `direction`
+
+不讀寫 `favoriteStops` / `favoriteRoutes` / `routeFilter` / `defaultDirection`。
 
 ## 授權
 

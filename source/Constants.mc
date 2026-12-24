@@ -3,9 +3,9 @@ import Toybox.Lang;
 module BusEtaConstants {
     const API_BASE = "https://bus-eta-api.kindisland-73c7bf0e.eastasia.azurecontainerapps.io";
     const WEB_BASE = "https://icy-desert-09000fd00.8.azurestaticapps.net";
-    const STORAGE_FAV_STOPS = "favoriteStops";
-    const STORAGE_FAV_STOPS_LEGACY = "favStops";
-    const STORAGE_FAV_ROUTES = "favoriteRoutes";
+    //! Device storage + sync payload: single canonical keys only.
+    const STORAGE_FAV_STOPS = "favStops";
+    const STORAGE_FAV_ROUTES = "favRoutes";
     const NEARBY_RADIUS_M = 500;
     const AUTO_REFRESH_MS = 20000;
     const SYNC_POLL_MS = 4000;

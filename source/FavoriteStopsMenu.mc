@@ -52,7 +52,7 @@ class FavoriteStopsMenu extends WatchUi.Menu2 {
             if (label == null || label.length() == 0) {
                 label = "—";
             }
-            var sub = EtaText.filterSummary(FavoriteStorage.routeFilterFromFavorite(fav));
+            var sub = EtaText.filterSummary(FavoriteStorage.routeUidsFromFavorite(fav));
             if (stopName != null && label != null && !label.equals(stopName)) {
                 sub = stopName + " · " + sub;
             }

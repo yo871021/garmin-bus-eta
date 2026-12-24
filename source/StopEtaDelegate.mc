@@ -63,12 +63,12 @@ class StopEtaDelegate extends WatchUi.Menu2InputDelegate {
         var stopName = JsonUtil.asString(ctx, "stopName");
         var fav = {
             "favoriteId" => FavoriteStorage.newFavoriteId(),
+            "customName" => stopName,
             "stopUid" => stopUid,
             "stopName" => stopName,
-            "customName" => stopName,
             "city" => JsonUtil.asString(ctx, "city"),
             "direction" => null,
-            "routeFilter" => [] as Array<String>,
+            "routeUids" => [] as Array<String>,
         } as Dictionary;
         FavoriteStorage.upsert(fav);
         _menu.replaceContext(fav);

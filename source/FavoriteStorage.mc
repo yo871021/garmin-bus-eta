@@ -8,9 +8,6 @@ module FavoriteStorage {
     function loadAll() as Array<Dictionary> {
         var stored = Storage.getValue(BusEtaConstants.STORAGE_FAV_STOPS);
         if (!(stored instanceof Array)) {
-            stored = Storage.getValue(BusEtaConstants.STORAGE_FAV_STOPS_LEGACY);
-        }
-        if (!(stored instanceof Array)) {
             return [] as Array<Dictionary>;
         }
         var out = [] as Array<Dictionary>;
@@ -46,10 +43,15 @@ module FavoriteStorage {
         Storage.setValue(BusEtaConstants.STORAGE_FAV_ROUTES, routes);
     }
 
+    //! POST /api/v1/sync/sessions body — favStops / favRoutes only.
     function syncCreateBody() as Dictionary {
+        var stops = normalizeFavoriteStops(loadAll() as Array);
+        var routes = normalizeFavoriteRoutes(loadFavoriteRoutes() as Array);
+        saveAll(stops);
+        saveFavoriteRoutes(routes);
         return {
-            "favoriteStops" => loadAll(),
-            "favoriteRoutes" => loadFavoriteRoutes(),
+            "favStops" => stops,
+            "favRoutes" => routes,
         } as Dictionary;
     }
 
@@ -113,12 +115,12 @@ module FavoriteStorage {
         return "fav-" + System.getTimer().format("%d") + "-" + Math.rand().format("%d");
     }
 
-    function routeFilterFromFavorite(fav as Dictionary?) as Array<String> {
+    //! Canonical favStops field: routeUids only.
+    function routeUidsFromFavorite(fav as Dictionary?) as Array<String> {
         if (fav == null) {
             return [] as Array<String>;
         }
-        var filter = JsonUtil.readStringArray(fav, ["routeFilter", "routeUids"] as Array<String>);
-        return filter;
+        return JsonUtil.readStringArray(fav, ["routeUids"] as Array<String>);
     }
 
     function favoriteDirection(fav as Dictionary?) as Number? {
@@ -134,20 +136,19 @@ module FavoriteStorage {
             return;
         }
 
-        var favStops = JsonUtil.asArray(payload.get("favoriteStops"));
-        if (favStops == null) {
-            favStops = JsonUtil.asArray(payload.get("favStops"));
-        }
+        var favStops = JsonUtil.asArray(payload.get("favStops"));
         if (favStops != null) {
             saveAll(normalizeFavoriteStops(favStops));
         }
 
-        var favRoutes = JsonUtil.asArray(payload.get("favoriteRoutes"));
+        var favRoutes = JsonUtil.asArray(payload.get("favRoutes"));
         if (favRoutes != null) {
             saveFavoriteRoutes(normalizeFavoriteRoutes(favRoutes));
         }
     }
 
+    //! Canonical favStops item:
+    //! favoriteId, customName, stopUid, stopName, city, direction, routeUids
     function normalizeFavoriteStops(favStops as Array) as Array<Dictionary> {
         var normalized = [] as Array<Dictionary>;
         for (var i = 0; i < favStops.size(); i += 1) {
@@ -157,33 +158,55 @@ module FavoriteStorage {
             }
             var d = src as Dictionary;
             var favoriteId = JsonUtil.asString(d, "favoriteId");
-            if (favoriteId == null) {
+            if (favoriteId == null || favoriteId.length() == 0) {
                 favoriteId = newFavoriteId();
             }
             var stopUid = JsonUtil.asString(d, "stopUid");
-            if (stopUid == null) {
+            if (stopUid == null || stopUid.length() == 0) {
                 continue;
             }
-            var routeFilter = JsonUtil.readStringArray(d, ["routeFilter", "routeUids"] as Array<String>);
+            var routeUids = JsonUtil.readStringArray(d, ["routeUids"] as Array<String>);
             normalized.add({
                 "favoriteId" => favoriteId,
+                "customName" => JsonUtil.asString(d, "customName"),
                 "stopUid" => stopUid,
                 "stopName" => JsonUtil.asString(d, "stopName"),
-                "customName" => JsonUtil.asString(d, "customName"),
                 "city" => JsonUtil.asString(d, "city"),
                 "direction" => JsonUtil.asNumber(d, "direction"),
-                "routeFilter" => routeFilter,
+                "routeUids" => routeUids,
             } as Dictionary);
         }
         return normalized;
     }
 
+    //! Canonical favRoutes item:
+    //! favoriteId, customName, routeUid, routeName, city, departure, destination, direction
     function normalizeFavoriteRoutes(favRoutes as Array) as Array<Dictionary> {
         var normalized = [] as Array<Dictionary>;
         for (var i = 0; i < favRoutes.size(); i += 1) {
-            if (favRoutes[i] instanceof Dictionary) {
-                normalized.add(favRoutes[i] as Dictionary);
+            var src = favRoutes[i];
+            if (!(src instanceof Dictionary)) {
+                continue;
             }
+            var d = src as Dictionary;
+            var favoriteId = JsonUtil.asString(d, "favoriteId");
+            if (favoriteId == null || favoriteId.length() == 0) {
+                favoriteId = newFavoriteId();
+            }
+            var routeUid = JsonUtil.asString(d, "routeUid");
+            if (routeUid == null || routeUid.length() == 0) {
+                continue;
+            }
+            normalized.add({
+                "favoriteId" => favoriteId,
+                "customName" => JsonUtil.asString(d, "customName"),
+                "routeUid" => routeUid,
+                "routeName" => JsonUtil.asString(d, "routeName"),
+                "city" => JsonUtil.asString(d, "city"),
+                "departure" => JsonUtil.asString(d, "departure"),
+                "destination" => JsonUtil.asString(d, "destination"),
+                "direction" => JsonUtil.asNumber(d, "direction"),
+            } as Dictionary);
         }
         return normalized;
     }

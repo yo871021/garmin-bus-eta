@@ -153,9 +153,8 @@ class SyncView extends WatchUi.View {
         if (payload == null) {
             return false;
         }
-        var hasStops = JsonUtil.asArray(payload.get("favoriteStops")) != null
-            || JsonUtil.asArray(payload.get("favStops")) != null;
-        var hasRoutes = JsonUtil.asArray(payload.get("favoriteRoutes")) != null;
+        var hasStops = JsonUtil.asArray(payload.get("favStops")) != null;
+        var hasRoutes = JsonUtil.asArray(payload.get("favRoutes")) != null;
         if (!hasStops && !hasRoutes) {
             return false;
         }
@@ -280,10 +279,10 @@ class SyncView extends WatchUi.View {
             }
         }
 
+        // QR path: only the 6-char code under the square (no status line).
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        if (labelY + 18 < h) {
+        if (_code.length() >= 6 && labelY + 16 < h) {
             dc.drawText(w / 2, labelY, Graphics.FONT_TINY, _code, Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(w / 2, labelY + 16, Graphics.FONT_XTINY, _status, Graphics.TEXT_JUSTIFY_CENTER);
         }
     }
 }
