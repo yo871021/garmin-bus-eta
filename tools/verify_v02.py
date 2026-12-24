@@ -383,7 +383,7 @@ def test_constants_and_strings() -> None:
     assert '["routeUids"]' in fav_storage
     assert "readStringArray" in fav_storage
 
-    # 常用車次 list: route name only — no 去程/回程 (or destination) MenuItem subLabel.
+    # 常用車次 list: 往destination/往departure subLabel — never 去程/回程.
     fav_routes_menu = (ROOT / "source" / "FavoriteRoutesMenu.mc").read_text()
     rebuild = re.search(
         r"function rebuild\(\) as Void \{.*?^    \}",
@@ -394,9 +394,9 @@ def test_constants_and_strings() -> None:
     assert "directionLabel" not in rebuild.group(0), (
         "FavoriteRoutesMenu must not show 去程/回程 via directionLabel subLabel"
     )
-    assert "new WatchUi.MenuItem(name, null," in rebuild.group(0), (
-        "FavoriteRoutesMenu items must pass null subLabel"
-    )
+    assert '"destination"' in rebuild.group(0) and '"departure"' in rebuild.group(0)
+    assert '"往" + dest + "/往" + dep' in rebuild.group(0)
+    assert "new WatchUi.MenuItem(name, sub," in rebuild.group(0)
 
     # Repo-wide: no legacy sync/storage key strings in Monkey C sources.
     for mc_path in sorted((ROOT / "source").glob("*.mc")):

@@ -59,10 +59,23 @@ class FavoriteRoutesMenu extends WatchUi.Menu2 {
                 name = "—";
             }
 
-            // No 去程/回程 subLabel — users can switch direction after opening the route.
+            // Bidirectional endpoints (not 去程/回程) — users switch direction after opening.
+            var dest = JsonUtil.asString(route, "destination");
+            var dep = JsonUtil.asString(route, "departure");
+            var hasDest = dest != null && dest.length() > 0;
+            var hasDep = dep != null && dep.length() > 0;
+            var sub = null;
+            if (hasDest && hasDep) {
+                sub = "往" + dest + "/往" + dep;
+            } else if (hasDest) {
+                sub = "往" + dest;
+            } else if (hasDep) {
+                sub = "往" + dep;
+            }
+
             var itemId = "fr" + i.toString();
             _indexByItemId.put(itemId, i);
-            addItem(new WatchUi.MenuItem(name, null, itemId, {}));
+            addItem(new WatchUi.MenuItem(name, sub, itemId, {}));
         }
     }
 }
