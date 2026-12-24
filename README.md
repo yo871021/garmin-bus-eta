@@ -2,7 +2,7 @@
 
 Garmin Connect IQ 手錶應用程式，連線至公開的 [bus-eta-api](https://bus-eta-api.kindisland-73c7bf0e.eastasia.azurecontainerapps.io)，在 **Garmin Descent Mk3**（`descentmk343mm` / `descentmk351mm`）上查詢公車到站、常用站牌／車次與附近站牌。
 
-## 功能摘要（v0.2.4）
+## 功能摘要（v0.2.5）
 
 主選單固定 4 項：
 
@@ -23,19 +23,33 @@ Garmin Connect IQ 手錶應用程式，連線至公開的 [bus-eta-api](https://
 ## 專案結構（分層）
 
 ```
-manifest.xml
-monkey.jungle
-resources/ / resources-zht/   # 字串與 launcher
+manifest.xml / monkey.jungle
+resources/ / resources-zht/     # 字串與 launcher
 source/
-  BusEtaApi.mc        # HTTP only（Communications）
-  FavoriteStorage.mc  # 正規 schema 持久化（favStops / favRoutes）
-  PollBackoff.mc      # one-shot 輪詢 + 指數退避
-  Constants.mc        # API_BASE / 間隔常數
-  JsonUtil.mc / EtaText.mc / QrLayout.mc / MenuUtil.mc
-  HomeMenu*.mc        # 四項主選單
-  Favorite*Menu.mc / StopEta* / RouteStops* / Nearby* / SyncView.mc
+  # —— Infrastructure ——
+  BusEtaApi.mc          # HTTP only（Communications）
+  FavoriteStorage.mc    # 正規 schema 持久化（favStops / favRoutes）
+  PollBackoff.mc        # one-shot 輪詢 + 指數退避
+  Constants.mc          # API_BASE / 間隔常數
+  JsonUtil.mc           # JSON 欄位讀取
+  EtaText.mc / UiText.mc / QrLayout.mc / MenuUtil.mc
+
+  # —— Domain parsers（無 UI Timer）——
+  StopEtaModel.mc       # 站牌 ETA → 列資料
+  RouteEtaModel.mc      # 路線 ETA → 站序列資料
+
+  # —— UI ——
+  bus-etaApp.mc / HomeMenu*.mc
+  FavoriteStopsMenu.mc / FavoriteRoutesMenu.mc
+  StopEtaMenu.mc / StopEtaDelegate.mc
+  RouteStopsView.mc / RouteStopsDelegate.mc
+  NearbyView.mc / NearbyMenu.mc / NearbyDelegate.mc
+  RouteFilterMenu.mc / RouteFilterDelegate.mc
+  SyncView.mc           # session + poll
+  SyncQrPainter.mc      # QR／狀態繪製
+  SyncDelegate.mc       # 返回確認 / SELECT 重試
 tools/
-  verify_v02.py       # 無 SDK 驗證腳本
+  verify_v02.py
 ```
 
 ## 編譯與簽章（本機 Connect IQ SDK）
@@ -70,25 +84,19 @@ python3 tools/verify_v02.py
 
 會驗證：
 
-- 伺服器風格 `qrRows`（`'1'`/`'0'`）繪製後可被解碼回同步 URL
-- 純整數 `QrLayout` 在 390×390／454×454 圓螢幕內（含 quiet zone）且 OpenCV 圓遮罩解碼成功
-- `routeUid:direction` 篩選邏輯
-- 字串／圖示／主選單與 10 秒自動重新整理接線（含已移除 on-device `QrEncoder`）
-- QR 離開確認（`CONFIRM_YES` → `DELETE`）、同步輪詢 `client=watch` + `sinceVersion`（`304` 無變更心跳）
+- 圓螢幕 QR 版面（純整數）與 `qrRows` 解碼
+- 路線篩選／UID 啟發式
+- `PollBackoff` 指數退避序列
+- 字串、常數、配線（sync `304`／`sinceVersion`、canonical schema、常用車次 `往XX/往XX`）
+- 分層邊界（HTTP／Storage／Painter／Model 不互相越界）與來源檔案長度上限
 
-## API 後端
+## API 摘要
 
-- API Base：`https://bus-eta-api.kindisland-73c7bf0e.eastasia.azurecontainerapps.io`
-- Web Base（QR）：`https://icy-desert-09000fd00.8.azurestaticapps.net`（`BusEtaConstants.WEB_BASE`）
-- 手錶不內嵌 API Key；若回傳 **401**，請在 API 將手錶所需端點設為公開。
-
-### 主要端點
-
-| 方法 | 路徑 | 用途 |
-|------|------|------|
-| GET | `/api/v1/stops/{stopUid}/eta` | 單站 ETA |
-| GET | `/api/v1/stops/nearby?lat&lon&radius=500` | 附近站牌 |
-| GET | `/api/v1/routes/uid/{routeUid}/eta?direction=` | 路線站序 |
+| Method | Path | 用途 |
+|--------|------|------|
+| GET | `/api/v1/stops/{stopUid}/eta` | 站牌 ETA |
+| GET | `/api/v1/stops/nearby` | 附近站牌 |
+| GET | `/api/v1/routes/uid/{routeUid}/eta?direction=` | 路線站序 ETA |
 | POST | `/api/v1/sync/sessions` | 建立同步碼（回傳 `code` + 可選 `qrSize`/`qrRows`） |
 | GET | `/api/v1/sync/sessions/{code}?client=watch&sinceVersion=` | 拉取收藏（手錶心跳；無變更時 `304`） |
 | DELETE | `/api/v1/sync/sessions/{code}` | 手錶離開設置頁時關閉 session（`CLOSED`） |

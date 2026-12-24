@@ -312,7 +312,9 @@ def test_constants_and_strings() -> None:
     assert "favoriteRoutes" not in constants
 
     manifest = (ROOT / "manifest.xml").read_text()
-    assert 'version="0.2.4"' in manifest
+    assert 'version="0.2.5"' in manifest
+    assert "da896f17-c52e-426a-8e20-ac45c2ddb99f" in manifest
+    assert "descentmk343mm" in manifest and "descentmk351mm" in manifest
 
     eng = (ROOT / "resources" / "strings" / "strings.xml").read_text()
     zht = (ROOT / "resources-zht" / "strings" / "strings.xml").read_text()
@@ -344,37 +346,42 @@ def test_constants_and_strings() -> None:
 
     home_delegate = (ROOT / "source" / "HomeMenuDelegate.mc").read_text()
     assert "private var _menu" not in home_delegate
+    for item_id in ("ID_FAV_STOPS", "ID_FAV_ROUTES", "ID_NEARBY", "ID_SETTINGS"):
+        assert item_id in home_delegate
 
     sync = (ROOT / "source" / "SyncView.mc").read_text()
+    sync_delegate = (ROOT / "source" / "SyncDelegate.mc").read_text()
+    sync_paint = (ROOT / "source" / "SyncQrPainter.mc").read_text()
     assert "_isActive" in sync
     assert "_qrRows" in sync
-    assert "QrLayout.compute" in sync
+    assert "SyncQrPainter.paint" in sync
+    assert "QrLayout.compute" in sync_paint
     assert "qrRowsFromResponse" in sync
-    assert "QrEncoder" not in sync
+    assert "QrEncoder" not in sync and "QrEncoder" not in sync_paint
     assert "onCreateRetry" in sync
     assert "sync_waking" in sync
-    assert "onSelect" in sync
-    assert "fillRectangle" in sync
-    assert "toCharArray" in sync
+    assert "onSelect" in sync_delegate
+    assert "fillRectangle" in sync_paint
+    assert "toCharArray" in sync_paint
     # Exit confirmation: ❌ stay / ✅ DELETE then pop.
-    assert "WatchUi.Confirmation" in sync
-    assert "CONFIRM_YES" in sync
-    assert "CONFIRM_NO" in sync
-    assert "sync_confirm_done" in sync
+    assert "WatchUi.Confirmation" in sync_delegate
+    assert "CONFIRM_YES" in sync_delegate
+    assert "CONFIRM_NO" in sync_delegate
+    assert "sync_confirm_done" in sync_delegate
     assert "closeSessionAndExit" in sync
     assert "closeSyncSession" in sync
     assert "hasActiveSession" in sync
-    # QR path: only the 6-char code — no second _status line under the square.
+    # QR path: only the 6-char code — no second status line under the square.
     qr_paint = re.search(
-        r"var rows = _qrRows as Array<String>;.*?^    \}",
-        sync,
+        r"private function paintQr\(.*?^    \}",
+        sync_paint,
         re.S | re.M,
     )
-    assert qr_paint is not None, "QR paint block not found"
-    assert "codeLabel" in qr_paint.group(0) or "_code" in qr_paint.group(0)
+    assert qr_paint is not None, "QR paintQr block not found in SyncQrPainter"
+    assert "codeLabel" in qr_paint.group(0)
     assert "drawText" in qr_paint.group(0)
-    assert not re.search(r"drawText\([^;]*_status", qr_paint.group(0)), (
-        "QR path must not draw _status under the code (user: only 6-char code)"
+    assert not re.search(r"drawText\([^;]*\bstatus\b", qr_paint.group(0)), (
+        "QR path must not draw status under the code (user: only 6-char code)"
     )
     assert qr_paint.group(0).count("drawText") == 1, (
         "QR path should draw exactly one label (the 6-char code)"
@@ -525,12 +532,16 @@ def test_constants_and_strings() -> None:
     assert "error_" not in m304.group(0)
 
     stop_eta = (ROOT / "source" / "StopEtaMenu.mc").read_text()
+    stop_model = (ROOT / "source" / "StopEtaModel.mc").read_text()
     route_stops = (ROOT / "source" / "RouteStopsView.mc").read_text()
+    route_model = (ROOT / "source" / "RouteEtaModel.mc").read_text()
     route_delegate = (ROOT / "source" / "RouteStopsDelegate.mc").read_text()
     assert "loadEta(true)" in stop_eta or "onAutoRefresh" in stop_eta
     assert "_requestInFlight" in stop_eta and "_silentLoad" in stop_eta
     assert "_requestInFlight" in route_stops and "onAutoRefresh" in route_stops
-    assert "JsonUtil.asString" in stop_eta
+    assert "StopEtaModel.buildRows" in stop_eta
+    assert "matchesRouteFilterDir" in stop_model
+    assert "RouteEtaModel.parse" in route_stops
     # Route stops list is stops-only; switch/refresh live in START action menu.
     assert "ID_SWITCH_DIR" not in route_stops
     assert "ID_REFRESH" not in route_stops
@@ -560,14 +571,31 @@ def test_constants_and_strings() -> None:
 
     assert (ROOT / "source" / "QrLayout.mc").is_file()
     assert (ROOT / "source" / "PollBackoff.mc").is_file()
+    assert (ROOT / "source" / "SyncDelegate.mc").is_file()
+    assert (ROOT / "source" / "SyncQrPainter.mc").is_file()
+    assert (ROOT / "source" / "StopEtaModel.mc").is_file()
+    assert (ROOT / "source" / "RouteEtaModel.mc").is_file()
+    assert (ROOT / "source" / "UiText.mc").is_file()
+
+    # Soft size budget: no single source file should remain a 400+ line kitchen sink.
+    for mc_path in sorted((ROOT / "source").glob("*.mc")):
+        lines = len(mc_path.read_text().splitlines())
+        assert lines <= 280, f"{mc_path.name} is {lines} lines (refactor budget 280)"
 
     # Layered ownership: HTTP / storage / backoff / UI stay in separate files.
     assert "Communications.makeWebRequest" in api
     assert "Communications.makeWebRequest" not in route_stops
     assert "Communications.makeWebRequest" not in sync
+    assert "Communications.makeWebRequest" not in sync_paint
+    assert "Communications.makeWebRequest" not in route_model
+    assert "Communications.makeWebRequest" not in stop_model
     assert "Storage.setValue" in fav_storage
     assert "Storage.setValue" not in sync
+    assert "Storage.setValue" not in sync_paint
     assert "class PollBackoff" in (ROOT / "source" / "PollBackoff.mc").read_text()
+    assert "module SyncQrPainter" in sync_paint
+    assert "module StopEtaModel" in stop_model
+    assert "module RouteEtaModel" in route_model
 
     print("PASS constants/strings/resources/wiring")
 

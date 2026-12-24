@@ -66,7 +66,7 @@ class StopEtaMenu extends WatchUi.Menu2 {
         var stopUid = JsonUtil.asString(_context, "stopUid");
         if (stopUid == null || stopUid.length() == 0) {
             if (!silent) {
-                setStatus(WatchUi.loadResource(Rez.Strings.error_network) as String);
+                setStatus(UiText.httpErrorMessage(0));
                 WatchUi.requestUpdate();
             }
             return;
@@ -87,10 +87,7 @@ class StopEtaMenu extends WatchUi.Menu2 {
         _requestInFlight = false;
         if (code != 200 || !(data instanceof Dictionary)) {
             if (!_silentLoad) {
-                var msg = code == 401
-                    ? (WatchUi.loadResource(Rez.Strings.error_unauthorized) as String)
-                    : (WatchUi.loadResource(Rez.Strings.error_network) as String);
-                setStatus(msg);
+                setStatus(UiText.httpErrorMessage(code));
                 WatchUi.requestUpdate();
             }
             return;
@@ -109,55 +106,8 @@ class StopEtaMenu extends WatchUi.Menu2 {
         if (stopName != null) {
             _context.put("stopName", stopName);
         }
-        var filter = FavoriteStorage.routeUidsFromFavorite(_hasFavorite ? _context : null);
-        var dirFilter = FavoriteStorage.favoriteDirection(_hasFavorite ? _context : null);
-
-        var etas = JsonUtil.asArray(data.get("etas"));
-        if (etas == null) {
-            etas = JsonUtil.asArray(data);
-        }
-        _etaRows = [] as Array<Dictionary>;
+        _etaRows = StopEtaModel.buildRows(data, _context, _hasFavorite);
         _indexByItemId = {};
-
-        if (etas != null) {
-            for (var i = 0; i < etas.size(); i += 1) {
-                var row = etas[i];
-                if (!(row instanceof Dictionary)) {
-                    continue;
-                }
-                var d = row as Dictionary;
-                var routeUid = JsonUtil.asString(d, "routeUid");
-                var routeName = JsonUtil.asString(d, "routeName");
-                if (routeUid == null || routeName == null) {
-                    continue;
-                }
-                var dir = JsonUtil.asNumber(d, "dir");
-                if (dir == null) {
-                    dir = JsonUtil.asNumber(d, "direction");
-                }
-                if (!EtaText.matchesRouteFilterDir(filter, routeUid, routeName, dir)) {
-                    continue;
-                }
-                if (dirFilter != null && dir != null && dir != dirFilter) {
-                    continue;
-                }
-                var status = JsonUtil.asString(d, "status");
-                var etaSec = JsonUtil.asNumber(d, "etaSec");
-                var etaMin = JsonUtil.asNumber(d, "estimateTime");
-                if (etaMin == null) {
-                    etaMin = JsonUtil.asNumber(d, "etaMinutes");
-                }
-                var dest = JsonUtil.asString(d, "destination");
-                var etaLabel = EtaText.formatEtaLine(status, etaSec, etaMin);
-                _etaRows.add({
-                    "routeUid" => routeUid,
-                    "routeName" => routeName,
-                    "dir" => dir != null ? dir : 0,
-                    "etaLabel" => etaLabel,
-                    "destination" => dest,
-                } as Dictionary);
-            }
-        }
         rebuildList();
     }
 
@@ -177,10 +127,7 @@ class StopEtaMenu extends WatchUi.Menu2 {
                     etaLabel = "";
                 }
                 var dest = JsonUtil.asString(row, "destination");
-                var sub = etaLabel;
-                if (dest != null && dest.length() > 0) {
-                    sub = etaLabel + " · " + dest;
-                }
+                var sub = StopEtaModel.rowSubLabel(etaLabel, dest);
                 var itemId = "rt" + i.toString();
                 _indexByItemId.put(itemId, i);
                 addItem(new WatchUi.MenuItem(routeName, sub, itemId, {}));

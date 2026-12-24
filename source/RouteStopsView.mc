@@ -119,10 +119,7 @@ class RouteStopsView extends WatchUi.Menu2 {
                 _backoff.onFailure();
             }
             if (!_silentLoad) {
-                var msg = code == 401
-                    ? (WatchUi.loadResource(Rez.Strings.error_unauthorized) as String)
-                    : (WatchUi.loadResource(Rez.Strings.error_network) as String);
-                setStatus(msg);
+                setStatus(UiText.httpErrorMessage(code));
                 WatchUi.requestUpdate();
             }
         }
@@ -142,80 +139,36 @@ class RouteStopsView extends WatchUi.Menu2 {
     }
 
     function applyRouteEta(data as Dictionary) as Void {
-        var routeName = JsonUtil.asString(data, "routeName");
+        var parsed = RouteEtaModel.parse(data, _direction, _departure, _destination);
+        var routeName = JsonUtil.asString(parsed, "routeName");
         if (routeName != null) {
             _routeName = routeName;
         }
+        _departure = JsonUtil.asString(parsed, "departure");
+        _destination = JsonUtil.asString(parsed, "destination");
         setTitle(titled());
-
-        var stops = JsonUtil.asArray(data.get("stops"));
-        var buses = JsonUtil.asArray(data.get("buses"));
-        var busBySeq = {} as Dictionary;
-        if (buses != null) {
-            for (var b = 0; b < buses.size(); b += 1) {
-                var bus = buses[b];
-                if (!(bus instanceof Dictionary)) {
-                    continue;
-                }
-                var bd = bus as Dictionary;
-                var seq = JsonUtil.asNumber(bd, "seq");
-                if (seq != null) {
-                    busBySeq.put(seq, bd);
-                }
-            }
-        }
-
-        // Learn endpoints from the last stop of the current direction.
-        if (stops != null && stops.size() > 0) {
-            var lastStop = stops[stops.size() - 1];
-            if (lastStop instanceof Dictionary) {
-                var lastName = JsonUtil.asString(lastStop as Dictionary, "stopName");
-                if (lastName != null && lastName.length() > 0) {
-                    if (_direction == 0) {
-                        _destination = lastName;
-                    } else {
-                        _departure = lastName;
-                    }
-                }
-            }
-        }
 
         MenuUtil.clearMenu(self);
         _indexByItemId = {};
 
-        if (stops != null) {
-            for (var i = 0; i < stops.size(); i += 1) {
-                var s = stops[i];
-                if (!(s instanceof Dictionary)) {
-                    continue;
-                }
-                var sd = s as Dictionary;
-                var stopName = JsonUtil.asString(sd, "stopName");
-                if (stopName == null) {
-                    stopName = "—";
-                }
-                var stopSeq = JsonUtil.asNumber(sd, "seq");
-                var sub = "";
-                var matchedBus = stopSeq != null ? busBySeq.get(stopSeq) : null;
-                var marker = WatchUi.loadResource(Rez.Strings.bus_marker) as String;
-                if (matchedBus instanceof Dictionary) {
-                    var busDict = matchedBus;
-                    var plate = JsonUtil.asString(busDict, "plate");
-                    var status = JsonUtil.asString(busDict, "status");
-                    var busEtaSec = JsonUtil.asNumber(busDict, "etaSec");
-                    var etaLabel = EtaText.formatEtaLine(status, busEtaSec, null);
-                    sub = marker + (plate != null ? " " + plate + " " : " ") + etaLabel;
-                } else {
-                    var stopStatus = JsonUtil.asString(sd, "status");
-                    var stopEtaSec = JsonUtil.asNumber(sd, "etaSec");
-                    if (stopStatus != null || stopEtaSec != null) {
-                        sub = EtaText.formatEtaLine(stopStatus, stopEtaSec, null);
-                    }
-                }
-                var itemId = "st" + i.toString();
-                _indexByItemId.put(itemId, i);
-                addItem(new WatchUi.MenuItem(stopName, sub.length() > 0 ? sub : null, itemId, {}));
+        var stops = JsonUtil.asArray(parsed.get("stops"));
+        if (stops == null) {
+            return;
+        }
+        for (var i = 0; i < stops.size(); i += 1) {
+            var item = stops[i];
+            if (!(item instanceof Dictionary)) {
+                continue;
             }
+            var row = item as Dictionary;
+            var stopName = JsonUtil.asString(row, "stopName");
+            if (stopName == null) {
+                stopName = "—";
+            }
+            var sub = JsonUtil.asString(row, "sub");
+            var itemId = "st" + i.toString();
+            _indexByItemId.put(itemId, i);
+            addItem(new WatchUi.MenuItem(stopName, sub, itemId, {}));
         }
         // Stops only — direction / refresh live in the START action menu.
     }

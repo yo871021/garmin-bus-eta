@@ -3,21 +3,11 @@ import Toybox.Lang;
 import Toybox.Math;
 import Toybox.System;
 
+//! Canonical persistence for favStops / favRoutes — no legacy key fallbacks.
 module FavoriteStorage {
 
     function loadAll() as Array<Dictionary> {
-        var stored = Storage.getValue(BusEtaConstants.STORAGE_FAV_STOPS);
-        if (!(stored instanceof Array)) {
-            return [] as Array<Dictionary>;
-        }
-        var out = [] as Array<Dictionary>;
-        var arr = stored as Array;
-        for (var i = 0; i < arr.size(); i += 1) {
-            if (arr[i] instanceof Dictionary) {
-                out.add(arr[i] as Dictionary);
-            }
-        }
-        return out;
+        return loadDictArray(BusEtaConstants.STORAGE_FAV_STOPS);
     }
 
     function saveAll(favorites as Array<Dictionary>) as Void {
@@ -25,18 +15,7 @@ module FavoriteStorage {
     }
 
     function loadFavoriteRoutes() as Array<Dictionary> {
-        var stored = Storage.getValue(BusEtaConstants.STORAGE_FAV_ROUTES);
-        if (!(stored instanceof Array)) {
-            return [] as Array<Dictionary>;
-        }
-        var out = [] as Array<Dictionary>;
-        var arr = stored as Array;
-        for (var i = 0; i < arr.size(); i += 1) {
-            if (arr[i] instanceof Dictionary) {
-                out.add(arr[i] as Dictionary);
-            }
-        }
-        return out;
+        return loadDictArray(BusEtaConstants.STORAGE_FAV_ROUTES);
     }
 
     function saveFavoriteRoutes(routes as Array<Dictionary>) as Void {
@@ -211,5 +190,20 @@ module FavoriteStorage {
             } as Dictionary);
         }
         return normalized;
+    }
+
+    private function loadDictArray(storageKey as String) as Array<Dictionary> {
+        var stored = Storage.getValue(storageKey);
+        if (!(stored instanceof Array)) {
+            return [] as Array<Dictionary>;
+        }
+        var out = [] as Array<Dictionary>;
+        var arr = stored as Array;
+        for (var i = 0; i < arr.size(); i += 1) {
+            if (arr[i] instanceof Dictionary) {
+                out.add(arr[i] as Dictionary);
+            }
+        }
+        return out;
     }
 }
