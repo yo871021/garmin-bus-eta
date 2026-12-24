@@ -48,33 +48,24 @@ class FavoriteRoutesMenu extends WatchUi.Menu2 {
                 continue;
             }
             var route = item as Dictionary;
-            var name = JsonUtil.asString(route, "routeName");
-            if (name == null) {
-                name = JsonUtil.asString(route, "name");
+            var name = JsonUtil.asString(route, "customName");
+            if (name == null || name.length() == 0) {
+                name = JsonUtil.asString(route, "routeName");
             }
-            if (name == null) {
+            if (name == null || name.length() == 0) {
                 name = JsonUtil.asString(route, "routeUid");
             }
-            if (name == null) {
+            if (name == null || name.length() == 0) {
                 name = "—";
             }
 
             var dir = JsonUtil.asNumber(route, "direction");
-            if (dir == null) {
-                dir = JsonUtil.asNumber(route, "defaultDirection");
-            }
-            if (dir == null) {
-                dir = JsonUtil.asNumber(route, "dir");
-            }
             var sub = null;
             if (dir != null) {
                 sub = EtaText.directionLabel(dir as Number);
             } else {
                 var dest = JsonUtil.asString(route, "destination");
-                if (dest == null) {
-                    dest = JsonUtil.asString(route, "headsign");
-                }
-                if (dest != null) {
+                if (dest != null && dest.length() > 0) {
                     sub = dest;
                 }
             }
@@ -109,20 +100,14 @@ class FavoriteRoutesDelegate extends WatchUi.Menu2InputDelegate {
         if (routeUid == null) {
             return;
         }
-        var routeName = JsonUtil.asString(route, "routeName");
-        if (routeName == null) {
-            routeName = JsonUtil.asString(route, "name");
+        var routeName = JsonUtil.asString(route, "customName");
+        if (routeName == null || routeName.length() == 0) {
+            routeName = JsonUtil.asString(route, "routeName");
         }
-        if (routeName == null) {
+        if (routeName == null || routeName.length() == 0) {
             routeName = routeUid;
         }
         var dir = JsonUtil.asNumber(route, "direction");
-        if (dir == null) {
-            dir = JsonUtil.asNumber(route, "defaultDirection");
-        }
-        if (dir == null) {
-            dir = JsonUtil.asNumber(route, "dir");
-        }
         if (dir == null) {
             dir = 0;
         }

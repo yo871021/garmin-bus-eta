@@ -153,10 +153,8 @@ class SyncView extends WatchUi.View {
         if (payload == null) {
             return false;
         }
-        var hasStops = JsonUtil.asArray(payload.get("favStops")) != null
-            || JsonUtil.asArray(payload.get("favoriteStops")) != null;
-        var hasRoutes = JsonUtil.asArray(payload.get("favRoutes")) != null
-            || JsonUtil.asArray(payload.get("favoriteRoutes")) != null;
+        var hasStops = JsonUtil.asArray(payload.get("favStops")) != null;
+        var hasRoutes = JsonUtil.asArray(payload.get("favRoutes")) != null;
         if (!hasStops && !hasRoutes) {
             return false;
         }

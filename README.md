@@ -100,10 +100,14 @@ python3 tools/verify_v02.py
 
 `POST /api/v1/sync/sessions` 的 `qrRows` 為 `qrSize` 條字串，每條長度 `qrSize`，`'1'`＝深色模組、`'0'`＝淺色（不含 quiet zone；手錶端加 `QR_QUIET_ZONE = 4`）。若欄位缺失或無效，畫面改顯示 6 碼同步碼，不會崩潰。
 
-## 本機儲存
+## 本機儲存與同步契約（單一 schema，無舊鍵 fallback）
 
-- 裝置內：`favoriteStops`（相容舊鍵 `favStops`）、`favoriteRoutes`
-- 同步契約（`POST /api/v1/sync/sessions` 與 payload）：canonical 鍵為 `favStops` / `favRoutes`（讀取時相容 `favoriteStops` / `favoriteRoutes`）；每筆需有非空白 `favoriteId`
+裝置 Storage 與 `POST /api/v1/sync/sessions` payload 皆只使用：
+
+- **`favStops`**：`favoriteId`, `customName`, `stopUid`, `stopName`, `city`, `direction`, `routeUids`
+- **`favRoutes`**：`favoriteId`, `customName`, `routeUid`, `routeName`, `city`, `departure`, `destination`, `direction`
+
+不讀寫 `favoriteStops` / `favoriteRoutes` / `routeFilter` / `defaultDirection`。
 
 ## 授權
 

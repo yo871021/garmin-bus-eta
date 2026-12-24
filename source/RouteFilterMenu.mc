@@ -70,7 +70,7 @@ class RouteFilterMenu extends WatchUi.Menu2 {
     function rebuildFromEta(etas as Array<Dictionary>, ready as Boolean) as Void {
         MenuUtil.clearMenu(self);
 
-        var filter = FavoriteStorage.routeFilterFromFavorite(_favorite);
+        var filter = FavoriteStorage.routeUidsFromFavorite(_favorite);
         _routeOptions = [] as Array<Dictionary>;
         _optionsReady = false;
         var seen = {} as Dictionary;

@@ -266,6 +266,11 @@ def test_constants_and_strings() -> None:
     assert "ID_SEARCH_ROUTE" not in constants
     assert "QR_QUIET_ZONE = 4" in constants
     assert "SYNC_CREATE_RETRY_MS = 2000" in constants
+    assert 'STORAGE_FAV_STOPS = "favStops"' in constants
+    assert 'STORAGE_FAV_ROUTES = "favRoutes"' in constants
+    assert "STORAGE_FAV_STOPS_LEGACY" not in constants
+    assert "favoriteStops" not in constants
+    assert "favoriteRoutes" not in constants
 
     eng = (ROOT / "resources" / "strings" / "strings.xml").read_text()
     zht = (ROOT / "resources-zht" / "strings" / "strings.xml").read_text()
@@ -319,7 +324,9 @@ def test_constants_and_strings() -> None:
         "QR path should draw exactly one label (the 6-char code)"
     )
     assert 'payload.get("favRoutes")' in sync
-    assert 'payload.get("favoriteRoutes")' in sync
+    assert 'payload.get("favStops")' in sync
+    assert "favoriteStops" not in sync
+    assert "favoriteRoutes" not in sync
     # Must NOT fire pollOnce synchronously inside startPolling / onCreateResponse path.
     start_poll = re.search(
         r"function startPolling\(\) as Void \{.*?^    \}",
@@ -341,11 +348,29 @@ def test_constants_and_strings() -> None:
     assert create_body is not None, "syncCreateBody not found"
     assert '"favStops"' in create_body.group(0)
     assert '"favRoutes"' in create_body.group(0)
-    assert '"favoriteStops"' not in create_body.group(0)
-    assert '"favoriteRoutes"' not in create_body.group(0)
     assert "normalizeFavoriteRoutes" in fav_storage
-    assert "defaultDirection" in fav_storage
     assert 'payload.get("favRoutes")' in fav_storage
+    assert 'payload.get("favStops")' in fav_storage
+    assert "routeUidsFromFavorite" in fav_storage
+    assert '"routeUids"' in fav_storage
+    # Strict single schema — zero legacy keys anywhere in FavoriteStorage.
+    for banned in (
+        "favoriteStops",
+        "favoriteRoutes",
+        "defaultDirection",
+        "STORAGE_FAV_STOPS_LEGACY",
+    ):
+        assert banned not in fav_storage, f"legacy key/path still present: {banned}"
+    assert '"routeFilter"' not in fav_storage
+
+    # Repo-wide: no legacy sync/storage key strings in Monkey C sources.
+    for mc_path in sorted((ROOT / "source").glob("*.mc")):
+        text = mc_path.read_text()
+        for banned in ("favoriteStops", "favoriteRoutes", "defaultDirection"):
+            assert banned not in text, f"{mc_path.name} still references {banned}"
+        # Storage field routeFilter is banned; local param names like filterSummary(routeFilter)
+        # are OK — only ban quoted dictionary keys.
+        assert '"routeFilter"' not in text, f"{mc_path.name} still uses routeFilter key"
 
     nearby = (ROOT / "source" / "NearbyMenu.mc").read_text()
     assert "instanceof String" in nearby

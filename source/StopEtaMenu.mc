@@ -109,7 +109,7 @@ class StopEtaMenu extends WatchUi.Menu2 {
         if (stopName != null) {
             _context.put("stopName", stopName);
         }
-        var filter = FavoriteStorage.routeFilterFromFavorite(_hasFavorite ? _context : null);
+        var filter = FavoriteStorage.routeUidsFromFavorite(_hasFavorite ? _context : null);
         var dirFilter = FavoriteStorage.favoriteDirection(_hasFavorite ? _context : null);
 
         var etas = JsonUtil.asArray(data.get("etas"));
