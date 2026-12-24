@@ -123,7 +123,7 @@ module FavoriteStorage {
         }
     }
 
-    private function normalizeFavoriteStops(favStops as Array) as Array<Dictionary> {
+    function normalizeFavoriteStops(favStops as Array) as Array<Dictionary> {
         var normalized = [] as Array<Dictionary>;
         for (var i = 0; i < favStops.size(); i += 1) {
             var src = favStops[i];
@@ -153,7 +153,7 @@ module FavoriteStorage {
         return normalized;
     }
 
-    private function normalizeFavoriteRoutes(favRoutes as Array) as Array<Dictionary> {
+    function normalizeFavoriteRoutes(favRoutes as Array) as Array<Dictionary> {
         var normalized = [] as Array<Dictionary>;
         for (var i = 0; i < favRoutes.size(); i += 1) {
             if (favRoutes[i] instanceof Dictionary) {

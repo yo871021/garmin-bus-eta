@@ -1,14 +1,14 @@
 import Toybox.Communications;
 import Toybox.Lang;
 
-typedef ApiCallback as Lang.Method(responseCode as Number, data as Lang.Object?) as Void;
+typedef ApiCallback as Method(responseCode as Number, data as Lang.Object?) as Void;
 
 class BusEtaApi {
 
     private var _requestType as Symbol or Null = null;
     private var _callback as ApiCallback or Null = null;
 
-    private var _jsonGetOptions as {
+    private var _jsonGetOptions as Dictionary = {
         :method => Communications.HTTP_REQUEST_METHOD_GET,
         :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON,
     };
