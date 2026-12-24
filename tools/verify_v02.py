@@ -1,19 +1,16 @@
 #!/usr/bin/env python3
-"""Verification for v0.2: QR encode/decode, round-screen fit, filters, wiring."""
+"""Verification for v0.2: server qrRows rendering, integer QrLayout, filters, wiring."""
 from __future__ import annotations
 
-import math
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-
-from tools.qr_encoder_ref import encode  # noqa: E402
 
 URL = "https://icy-desert-09000fd00.8.azurestaticapps.net/?code=ABC123"
 QUIET = 4
+MODULES = 33  # Version-4 QR (typical sync URL length)
 
 
 def matches_route_filter_dir(
@@ -36,11 +33,17 @@ def matches_route_filter_dir(
     return False
 
 
+def inscribed_square(diameter: int, safety_inset: int = 2) -> int:
+    """Mirror of QrLayout.inscribedSquare — pure integer, 705/1000 ≈ 0.705."""
+    side = (diameter * 705) // 1000 - safety_inset
+    return 1 if side < 1 else side
+
+
 def qr_layout(screen: int, modules: int, quiet: int = QUIET, label_space: int = 40):
     """Mirror of QrLayout.compute for a square round watch face."""
     diameter = screen
     total = modules + quiet * 2
-    inscribed = int(math.floor(diameter / math.sqrt(2.0))) - 2
+    inscribed = inscribed_square(diameter, 2)
     label_pad = label_space
     usable = inscribed - label_pad
     if usable < total * 2:
@@ -57,46 +60,84 @@ def qr_layout(screen: int, modules: int, quiet: int = QUIET, label_space: int = 
     return module_px, qr_px, origin_x, origin_y, label_y
 
 
-def test_qr_roundtrip() -> None:
-    matrix, version, mask = encode(URL)
-    assert version == 4, version
-    assert mask == 0, mask
-    assert len(matrix) == 33
+def make_qr_rows(text: str) -> list[str]:
+    """Build server-style qrRows ('1'/'0' strings, no quiet zone) via qrcode lib."""
+    import qrcode
+
+    qr = qrcode.QRCode(
+        version=None,
+        error_correction=qrcode.constants.ERROR_CORRECT_L,
+        box_size=1,
+        border=0,
+    )
+    qr.add_data(text)
+    qr.make(fit=True)
+    matrix = qr.get_matrix()
+    rows = []
+    for row in matrix:
+        rows.append("".join("1" if cell else "0" for cell in row))
+    assert rows, "empty QR"
+    n = len(rows)
+    assert all(len(r) == n for r in rows), "non-square qrRows"
+    return rows
+
+
+def validate_qr_rows(rows: list[str] | None) -> list[str] | None:
+    """Mirror of JsonUtil.qrRowsFromResponse validation rules."""
+    if not rows or not isinstance(rows, list) or len(rows) == 0:
+        return None
+    n = len(rows)
+    out: list[str] = []
+    for item in rows:
+        if not isinstance(item, str) or len(item) != n:
+            return None
+        out.append(item)
+    return out
+
+
+def test_qr_rows_roundtrip() -> None:
+    rows = make_qr_rows(URL)
+    assert validate_qr_rows(rows) is not None
+    assert validate_qr_rows(None) is None
+    assert validate_qr_rows([]) is None
+    assert validate_qr_rows(["10", "1"]) is None
+    assert validate_qr_rows(["10", 1]) is None  # type: ignore[list-item]
 
     import cv2
     import numpy as np
 
     quiet = QUIET
     scale = 8
-    size = len(matrix) + quiet * 2
+    size = len(rows) + quiet * 2
     img = np.ones((size * scale, size * scale), dtype=np.uint8) * 255
-    for r, row in enumerate(matrix):
-        for c, val in enumerate(row):
-            if val:
+    for r, row in enumerate(rows):
+        for c, ch in enumerate(row):
+            if ch == "1":
                 r0 = (r + quiet) * scale
                 c0 = (c + quiet) * scale
                 img[r0 : r0 + scale, c0 : c0 + scale] = 0
 
     value, _, _ = cv2.QRCodeDetector().detectAndDecode(img)
     assert value == URL, repr(value)
-    print(f"PASS qr decode version={version} mask={mask}")
+    print(f"PASS qrRows decode modules={len(rows)}")
 
 
 def test_round_screen_qr_fit_and_decode() -> None:
     import cv2
     import numpy as np
 
-    matrix, version, mask = encode(URL)
-    modules = len(matrix)
-    assert version == 4 and modules == 33
-    assert mask == 0, mask
+    rows = make_qr_rows(URL)
+    modules = len(rows)
+    # Sync URLs fit Version 1–4 (21–33 modules). Layout math is verified at 33.
+    assert 21 <= modules <= 33, modules
 
+    # Also verify pure-integer layout for the documented 33×33 + quiet 4 case.
     for screen in (390, 454):
-        module_px, qr_px, ox, oy, _label_y = qr_layout(screen, modules, QUIET, 40)
+        module_px, qr_px, ox, oy, label_y = qr_layout(screen, MODULES, QUIET, 40)
         radius = screen / 2.0
         center = radius
+        r2 = (screen // 2) ** 2
 
-        # Outer corners of the white quiet-zone square must lie strictly inside the circle.
         corners = [
             (ox, oy),
             (ox + qr_px, oy),
@@ -104,32 +145,51 @@ def test_round_screen_qr_fit_and_decode() -> None:
             (ox + qr_px, oy + qr_px),
         ]
         for x, y in corners:
-            dist = math.hypot(x - center, y - center)
-            assert dist < radius, (
-                f"{screen}x{screen}: corner ({x},{y}) dist={dist:.3f} >= R={radius} "
+            dx = x - (screen // 2)
+            dy = y - (screen // 2)
+            assert dx * dx + dy * dy <= r2, (
+                f"{screen}x{screen}: corner ({x},{y}) dx2+dy2={dx*dx+dy*dy} > R2={r2} "
                 f"(module_px={module_px} qr_px={qr_px})"
             )
+            dist = (dx * dx + dy * dy) ** 0.5
+            assert dist < radius
 
-        # Also check the farthest module corner (quiet zone inner content still inside).
-        # Render full watch framebuffer and apply circular mask, then decode.
-        img = np.zeros((screen, screen), dtype=np.uint8)  # outside circle = black bezel
+        assert label_y + 18 < screen, f"{screen}: labelY={label_y} overlaps / off-screen"
+        # Quiet-zone square must not overlap the label band.
+        assert oy + qr_px + 4 == label_y
+
+        print(
+            f"PASS layout {screen}x{screen} modules=33: "
+            f"module_px={module_px} qr_px={qr_px} ox={ox} oy={oy} label_y={label_y}"
+        )
+
+    # Round-masked framebuffer decode using the actual generated qrRows size.
+    for screen in (390, 454):
+        module_px, qr_px, ox, oy, _label_y = qr_layout(screen, modules, QUIET, 40)
+        radius = screen / 2.0
+        center = radius
+
         yy, xx = np.ogrid[:screen, :screen]
         circle = (xx - center) ** 2 + (yy - center) ** 2 <= (radius - 0.5) ** 2
         frame = np.zeros((screen, screen), dtype=np.uint8)
-        # white quiet zone + modules
         frame[oy : oy + qr_px, ox : ox + qr_px] = 255
-        for r, row in enumerate(matrix):
-            for c, val in enumerate(row):
-                if val:
-                    x0 = ox + (c + QUIET) * module_px
-                    y0 = oy + (r + QUIET) * module_px
-                    frame[y0 : y0 + module_px, x0 : x0 + module_px] = 0
+        for r, row in enumerate(rows):
+            c = 0
+            while c < modules:
+                if row[c] != "1":
+                    c += 1
+                    continue
+                run_start = c
+                c += 1
+                while c < modules and row[c] == "1":
+                    c += 1
+                x0 = ox + (run_start + QUIET) * module_px
+                y0 = oy + (r + QUIET) * module_px
+                frame[y0 : y0 + module_px, x0 : x0 + (c - run_start) * module_px] = 0
 
         masked = np.zeros_like(frame)
         masked[circle] = frame[circle]
 
-        # Confirm no white/black QR pixels were clipped off the circle:
-        # every pixel of the QR square must be inside the circle.
         for y in range(oy, oy + qr_px):
             for x in (ox, ox + qr_px - 1):
                 assert (x - center) ** 2 + (y - center) ** 2 < radius**2
@@ -143,6 +203,21 @@ def test_round_screen_qr_fit_and_decode() -> None:
             f"PASS round {screen}x{screen}: module_px={module_px} qr_px={qr_px} "
             f"inscribed_fit decoded OK"
         )
+
+
+def test_integer_inscribed_square() -> None:
+    layout_src = (ROOT / "source" / "QrLayout.mc").read_text()
+    assert "import Toybox.Math" not in layout_src
+    assert "toFloat" not in layout_src
+    assert "Math.sqrt" not in layout_src
+    assert "Math.floor" not in layout_src
+    assert "(diameter * 705) / 1000" in layout_src
+    assert inscribed_square(390) == (390 * 705) // 1000 - 2
+    assert inscribed_square(454) == (454 * 705) // 1000 - 2
+    # 0.705 is strictly inside 1/sqrt(2) ≈ 0.7071
+    assert inscribed_square(390) < int(390 / (2**0.5))
+    assert inscribed_square(454) < int(454 / (2**0.5))
+    print("PASS integer QrLayout (no Float/Math)")
 
 
 def test_route_filter() -> None:
@@ -167,49 +242,69 @@ def test_constants_and_strings() -> None:
     assert "AUTO_REFRESH_MS = 20000" in constants
     assert "WEB_BASE = \"https://icy-desert-09000fd00.8.azurestaticapps.net\"" in constants
     assert "ID_SEARCH_ROUTE" not in constants
+    assert "QR_QUIET_ZONE = 4" in constants
+    assert "SYNC_CREATE_RETRY_MS = 2000" in constants
 
     eng = (ROOT / "resources" / "strings" / "strings.xml").read_text()
     zht = (ROOT / "resources-zht" / "strings" / "strings.xml").read_text()
     assert ">Bus ETA TW<" in eng
     assert "$1$ stops" in eng
+    assert "sync_waking" in eng and "sync_retrying" in eng
+    assert "喚醒伺服器中" in zht and "重試中" in zht
 
     # Compile-safety: no explicit local `as Type` on the previously failing lines.
     for rel, needle in (
         ("source/HomeMenu.mc", "var stopSub as "),
         ("source/HomeMenu.mc", "var routeSub as "),
         ("source/FavoriteRoutesMenu.mc", "var sub as "),
-        ("source/QrEncoder.mc", "var best as "),
     ):
         text = (ROOT / rel).read_text()
         assert needle not in text, f"explicit local typing still present in {rel}"
+
+    assert not (ROOT / "source" / "QrEncoder.mc").exists(), "QrEncoder.mc must be removed"
+    assert not (ROOT / "tools" / "qr_encoder_ref.py").exists(), "qr_encoder_ref.py must be removed"
 
     home_delegate = (ROOT / "source" / "HomeMenuDelegate.mc").read_text()
     assert "private var _menu" not in home_delegate
 
     sync = (ROOT / "source" / "SyncView.mc").read_text()
     assert "_isActive" in sync
+    assert "_qrRows" in sync
     assert "QrLayout.compute" in sync
-    assert "try {" in sync and "QrEncoder.encode" in sync
+    assert "qrRowsFromResponse" in sync
+    assert "QrEncoder" not in sync
     assert "onCreateRetry" in sync
     assert "sync_waking" in sync
     assert "onSelect" in sync
     assert "fillRectangle" in sync
+    assert "toCharArray" in sync
+    # Must NOT fire pollOnce synchronously inside startPolling / onCreateResponse path.
+    start_poll = re.search(
+        r"function startPolling\(\) as Void \{.*?^    \}",
+        sync,
+        re.S | re.M,
+    )
+    assert start_poll is not None, "startPolling not found"
+    assert "pollOnce()" not in start_poll.group(0), (
+        "startPolling must not call pollOnce() immediately"
+    )
 
-    qr = (ROOT / "source" / "QrEncoder.mc").read_text()
-    assert "applyMask0InPlace" in qr
-    assert "penalty(" not in qr
-    assert "for (var mask = 0; mask < 8" not in qr
-    assert "formatBits(0)" in qr
+    json_util = (ROOT / "source" / "JsonUtil.mc").read_text()
+    assert "function qrRowsFromResponse" in json_util
 
-    assert "SYNC_CREATE_RETRY_MS = 2000" in constants
-    assert "sync_waking" in eng and "sync_retrying" in eng
-    assert "喚醒伺服器中" in zht and "重試中" in zht
+    api = (ROOT / "source" / "BusEtaApi.mc").read_text()
+    assert "_requestType" not in api
+    assert (
+        "function onResponse(responseCode as Number, data as Dictionary or String or Null)"
+        in api
+    )
 
     stop_eta = (ROOT / "source" / "StopEtaMenu.mc").read_text()
     route_stops = (ROOT / "source" / "RouteStopsView.mc").read_text()
     assert "loadEta(true)" in stop_eta or "onAutoRefresh" in stop_eta
     assert "_requestInFlight" in stop_eta and "_silentLoad" in stop_eta
     assert "_requestInFlight" in route_stops and "onAutoRefresh" in route_stops
+    assert "JsonUtil.asString" in stop_eta
 
     route_filter = (ROOT / "source" / "RouteFilterMenu.mc").read_text()
     assert "matchesRouteFilterDir" in route_filter
@@ -222,7 +317,8 @@ def test_constants_and_strings() -> None:
 
 
 def main() -> int:
-    test_qr_roundtrip()
+    test_integer_inscribed_square()
+    test_qr_rows_roundtrip()
     test_round_screen_qr_fit_and_decode()
     test_route_filter()
     test_constants_and_strings()

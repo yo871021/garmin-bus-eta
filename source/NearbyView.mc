@@ -50,6 +50,11 @@ class NearbyView extends WatchUi.View {
         _status = WatchUi.loadResource(Rez.Strings.loading) as String;
         WatchUi.requestUpdate();
         var coords = info.position.toDegrees();
+        if (coords == null || coords.size() < 2) {
+            _status = WatchUi.loadResource(Rez.Strings.gps_failed) as String;
+            WatchUi.requestUpdate();
+            return;
+        }
         var lat = coords[0];
         var lon = coords[1];
         _api.fetchNearby(lat, lon, method(:onNearbyResponse));

@@ -17,7 +17,20 @@ class RouteFilterMenu extends WatchUi.Menu2 {
 
     function onShow() as Void {
         _optionsReady = false;
-        var stopUid = _favorite.get("stopUid") as String;
+        var stopUid = JsonUtil.asString(_favorite, "stopUid");
+        if (stopUid == null || stopUid.length() == 0) {
+            MenuUtil.clearMenu(self);
+            addItem(
+                new WatchUi.MenuItem(
+                    WatchUi.loadResource(Rez.Strings.error_network) as String,
+                    null,
+                    :status,
+                    {}
+                )
+            );
+            WatchUi.requestUpdate();
+            return;
+        }
         _api.fetchStopEta(stopUid, method(:onEtaResponse));
     }
 
@@ -126,7 +139,10 @@ class RouteFilterMenu extends WatchUi.Menu2 {
                 var cb = item as WatchUi.CheckboxMenuItem;
                 if (optionIndex < _routeOptions.size() && cb.isChecked()) {
                     var opt = _routeOptions[optionIndex] as Dictionary;
-                    selected.add(opt.get("token") as String);
+                    var token = JsonUtil.asString(opt, "token");
+                    if (token != null) {
+                        selected.add(token);
+                    }
                 }
                 optionIndex += 1;
             }

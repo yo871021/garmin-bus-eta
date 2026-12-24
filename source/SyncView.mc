@@ -12,7 +12,7 @@ class SyncView extends WatchUi.View {
     private var _retryTimer as Timer.Timer or Null = null;
     private var _polling as Boolean = false;
     private var _lastAppliedVersion as Number = 0;
-    private var _qr as Array<Array<Number>>? = null;
+    private var _qrRows as Array<String>? = null;
     private var _isActive as Boolean = false;
     private var _createAttempt as Number = 0;
     private var _awaitingManualRetry as Boolean = false;
@@ -39,7 +39,7 @@ class SyncView extends WatchUi.View {
         stopPolling();
         stopRetryTimer();
         _code = "";
-        _qr = null;
+        _qrRows = null;
         _lastAppliedVersion = 0;
         _createAttempt = 0;
         _awaitingManualRetry = false;
@@ -94,13 +94,8 @@ class SyncView extends WatchUi.View {
         if (initialVersion != null) {
             _lastAppliedVersion = initialVersion;
         }
-        var url = BusEtaConstants.WEB_BASE + "/?code=" + _code;
-        _qr = null;
-        try {
-            _qr = QrEncoder.encode(url);
-        } catch (ex) {
-            _qr = null;
-        }
+        // Server-computed modules only — never encode QR on-device (IQ! on Mk3).
+        _qrRows = JsonUtil.qrRowsFromResponse(dict);
         _status = WatchUi.loadResource(Rez.Strings.sync_pending) as String;
         startPolling();
         WatchUi.requestUpdate();
@@ -173,6 +168,8 @@ class SyncView extends WatchUi.View {
         return false;
     }
 
+    //! First poll fires after SYNC_POLL_MS — do not call pollOnce() here so
+    //! onCreateResponse can finish and onUpdate can paint the QR immediately.
     private function startPolling() as Void {
         if (!_isActive) {
             return;
@@ -180,7 +177,6 @@ class SyncView extends WatchUi.View {
         stopPolling();
         _timer = new Timer.Timer();
         _timer.start(method(:pollOnce), BusEtaConstants.SYNC_POLL_MS, true);
-        pollOnce();
     }
 
     private function stopPolling() as Void {
@@ -205,10 +201,10 @@ class SyncView extends WatchUi.View {
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
 
-        if (_qr == null) {
+        if (_qrRows == null) {
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
             if (_code.length() >= 6) {
-                // Encode failed or skipped: still show the 6-char code for manual entry.
+                // qrRows absent/invalid: show the 6-char code for manual entry.
                 dc.drawText(
                     w / 2,
                     h / 2 - 14,
@@ -245,8 +241,8 @@ class SyncView extends WatchUi.View {
             return;
         }
 
-        var matrix = _qr as Array<Array<Number>>;
-        var modules = matrix.size();
+        var rows = _qrRows as Array<String>;
+        var modules = rows.size();
         var quiet = BusEtaConstants.QR_QUIET_ZONE;
         var layout = QrLayout.compute(w, h, modules, quiet, 40);
         var modulePx = layout[0] as Number;
@@ -258,20 +254,21 @@ class SyncView extends WatchUi.View {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_WHITE);
         dc.fillRectangle(originX, originY, qrPx, qrPx);
 
-        // Merge horizontal runs of dark modules into fewer, wider fillRectangle calls.
+        // Merge horizontal runs of dark modules ('1') into fewer fillRectangle calls.
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         for (var r = 0; r < modules; r += 1) {
-            var row = matrix[r] as Array<Number>;
+            var row = rows[r] as String;
+            var chars = row.toCharArray();
             var y = originY + (r + quiet) * modulePx;
             var c = 0;
             while (c < modules) {
-                if ((row[c] as Number) == 0) {
+                if (chars[c] != '1') {
                     c += 1;
                     continue;
                 }
                 var runStart = c;
                 c += 1;
-                while (c < modules && (row[c] as Number) != 0) {
+                while (c < modules && chars[c] == '1') {
                     c += 1;
                 }
                 dc.fillRectangle(

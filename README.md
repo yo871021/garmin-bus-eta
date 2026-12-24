@@ -9,13 +9,14 @@ Garmin Connect IQ 手錶應用程式，連線至公開的 [bus-eta-api](https://
 1. **常用站牌** — 收藏站牌清單 → 站牌 ETA（重新整理／篩選路線／刪除收藏）
 2. **常用車次** — 同步下來的常用路線 → 路線站序（車輛標記、車牌、ETA、切換方向）
 3. **附近站牌** — GPS 定位後列出 500m 內站牌 → 站牌 ETA（可加入常用）
-4. **設置** — 建立同步 session，顯示可掃描 **QR Code**（每 4 秒輪詢；返回結束）
+4. **設置** — 建立同步 session，顯示伺服器計算的 **QR Code**（`qrRows`；每 4 秒輪詢；返回結束）
 
 其他：
 
 - 前景自動重新整理：站牌 ETA／路線站序每 **20 秒**（僅 `onShow` 啟動、`onHide` 停止）
 - 路線篩選相容 web 的 `routeUid:direction`（例如 `TPE16111:0`）
 - 路線站序標題與「切換方向」顯示目前 **去程／返程**
+- QR 在 API 端編碼；手錶只繪製 `qrRows`（無 on-device QR 數學，避免 Descent Mk3 `IQ!`）
 
 ## 專案結構
 
@@ -31,17 +32,16 @@ source/
   bus-etaApp.mc
   BusEtaApi.mc
   Constants.mc        # API_BASE / WEB_BASE / AUTO_REFRESH_MS
-  QrEncoder.mc        # Monkey C QR（byte mode, ECC-L, V1–4）
+  QrLayout.mc         # 純整數圓螢幕 QR 版面
   HomeMenu.mc         # 四項主選單
   FavoriteStopsMenu.mc
   FavoriteRoutesMenu.mc
   StopEtaMenu.mc
   RouteStopsView.mc
   NearbyView.mc
-  SyncView.mc         # QR 同步畫面
+  SyncView.mc         # 渲染伺服器 qrRows
   …
 tools/
-  qr_encoder_ref.py   # QR 參考實作
   verify_v02.py       # 無 SDK 驗證腳本
 ```
 
@@ -77,9 +77,10 @@ python3 tools/verify_v02.py
 
 會驗證：
 
-- QR 編碼可被解碼回 `https://icy-desert-09000fd00.8.azurestaticapps.net/?code=ABC123`
+- 伺服器風格 `qrRows`（`'1'`/`'0'`）繪製後可被解碼回同步 URL
+- 純整數 `QrLayout` 在 390×390／454×454 圓螢幕內（含 quiet zone）且 OpenCV 圓遮罩解碼成功
 - `routeUid:direction` 篩選邏輯
-- 字串／圖示／主選單與 20 秒自動重新整理接線
+- 字串／圖示／主選單與 20 秒自動重新整理接線（含已移除 on-device `QrEncoder`）
 
 ## API 後端
 
@@ -94,8 +95,10 @@ python3 tools/verify_v02.py
 | GET | `/api/v1/stops/{stopUid}/eta` | 單站 ETA |
 | GET | `/api/v1/stops/nearby?lat&lon&radius=500` | 附近站牌 |
 | GET | `/api/v1/routes/uid/{routeUid}/eta?direction=` | 路線站序 |
-| POST | `/api/v1/sync/sessions` | 建立同步碼 |
+| POST | `/api/v1/sync/sessions` | 建立同步碼（回傳 `code` + 可選 `qrSize`/`qrRows`） |
 | GET | `/api/v1/sync/sessions/{code}` | 拉取收藏 |
+
+`POST /api/v1/sync/sessions` 的 `qrRows` 為 `qrSize` 條字串，每條長度 `qrSize`，`'1'`＝深色模組、`'0'`＝淺色（不含 quiet zone；手錶端加 `QR_QUIET_ZONE = 4`）。若欄位缺失或無效，畫面改顯示 6 碼同步碼，不會崩潰。
 
 ## 本機儲存
 
