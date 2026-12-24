@@ -1,4 +1,5 @@
 import Toybox.Lang;
+import Toybox.Timer;
 import Toybox.WatchUi;
 
 class StopEtaMenu extends WatchUi.Menu2 {
@@ -8,6 +9,7 @@ class StopEtaMenu extends WatchUi.Menu2 {
     private var _etaRows as Array<Dictionary> = [];
     private var _indexByItemId as Dictionary = {};
     private var _api as BusEtaApi or Null = null;
+    private var _refreshTimer as Timer.Timer or Null = null;
 
     function initialize(context as Dictionary, hasFavorite as Boolean) {
         _context = context;
@@ -23,6 +25,11 @@ class StopEtaMenu extends WatchUi.Menu2 {
 
     function onShow() as Void {
         loadEta();
+        startAutoRefresh();
+    }
+
+    function onHide() as Void {
+        stopAutoRefresh();
     }
 
     function context() as Dictionary {
@@ -98,12 +105,12 @@ class StopEtaMenu extends WatchUi.Menu2 {
                 if (routeUid == null || routeName == null) {
                     continue;
                 }
-                if (!EtaText.matchesRouteFilter(filter, routeUid, routeName)) {
-                    continue;
-                }
                 var dir = JsonUtil.asNumber(d, "dir");
                 if (dir == null) {
                     dir = JsonUtil.asNumber(d, "direction");
+                }
+                if (!EtaText.matchesRouteFilterDir(filter, routeUid, routeName, dir)) {
+                    continue;
                 }
                 if (dirFilter != null && dir != null && dir != dirFilter) {
                     continue;
@@ -116,7 +123,6 @@ class StopEtaMenu extends WatchUi.Menu2 {
                 }
                 var dest = JsonUtil.asString(d, "destination");
                 var etaLabel = EtaText.formatEtaLine(status, etaSec, etaMin);
-                var sub = dest != null ? dest : "";
                 _etaRows.add({
                     "routeUid" => routeUid,
                     "routeName" => routeName,
@@ -195,5 +201,18 @@ class StopEtaMenu extends WatchUi.Menu2 {
             return idx as Number;
         }
         return -1;
+    }
+
+    private function startAutoRefresh() as Void {
+        stopAutoRefresh();
+        _refreshTimer = new Timer.Timer();
+        _refreshTimer.start(method(:loadEta), BusEtaConstants.AUTO_REFRESH_MS, true);
+    }
+
+    private function stopAutoRefresh() as Void {
+        if (_refreshTimer != null) {
+            _refreshTimer.stop();
+            _refreshTimer = null;
+        }
     }
 }

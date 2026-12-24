@@ -1,4 +1,5 @@
 import Toybox.Lang;
+import Toybox.Timer;
 import Toybox.WatchUi;
 
 class RouteStopsView extends WatchUi.Menu2 {
@@ -8,18 +9,24 @@ class RouteStopsView extends WatchUi.Menu2 {
     private var _direction as Number;
     private var _indexByItemId as Dictionary = {};
     private var _api as BusEtaApi or Null = null;
+    private var _refreshTimer as Timer.Timer or Null = null;
 
     function initialize(routeUid as String, routeName as String, direction as Number) {
         _routeUid = routeUid;
         _routeName = routeName;
         _direction = direction;
         _api = new BusEtaApi();
-        Menu2.initialize({:title => _routeName});
+        Menu2.initialize({:title => titled()});
         setStatus(WatchUi.loadResource(Rez.Strings.loading) as String);
     }
 
     function onShow() as Void {
         loadRoute();
+        startAutoRefresh();
+    }
+
+    function onHide() as Void {
+        stopAutoRefresh();
     }
 
     function routeUid() as String {
@@ -38,7 +45,12 @@ class RouteStopsView extends WatchUi.Menu2 {
         _direction = direction;
     }
 
+    private function titled() as String {
+        return _routeName + " · " + EtaText.directionLabel(_direction);
+    }
+
     function loadRoute() as Void {
+        setTitle(titled());
         setStatus(WatchUi.loadResource(Rez.Strings.loading) as String);
         _api.fetchRouteEta(_routeUid, _direction, method(:onRouteResponse));
     }
@@ -66,6 +78,7 @@ class RouteStopsView extends WatchUi.Menu2 {
         if (routeName != null) {
             _routeName = routeName;
         }
+        setTitle(titled());
 
         var stops = JsonUtil.asArray(data.get("stops"));
         var buses = JsonUtil.asArray(data.get("buses"));
@@ -125,7 +138,7 @@ class RouteStopsView extends WatchUi.Menu2 {
         addItem(
             new WatchUi.MenuItem(
                 WatchUi.loadResource(Rez.Strings.switch_direction) as String,
-                null,
+                EtaText.directionLabel(_direction),
                 BusEtaConstants.ID_SWITCH_DIR,
                 {}
             )
@@ -138,5 +151,18 @@ class RouteStopsView extends WatchUi.Menu2 {
                 {}
             )
         );
+    }
+
+    private function startAutoRefresh() as Void {
+        stopAutoRefresh();
+        _refreshTimer = new Timer.Timer();
+        _refreshTimer.start(method(:loadRoute), BusEtaConstants.AUTO_REFRESH_MS, true);
+    }
+
+    private function stopAutoRefresh() as Void {
+        if (_refreshTimer != null) {
+            _refreshTimer.stop();
+            _refreshTimer = null;
+        }
     }
 }

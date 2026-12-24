@@ -1,15 +1,21 @@
-# garmin-bus-eta（Descent Mk3 Beta）
+# Bus ETA TW（Descent Mk3）
 
-Garmin Connect IQ 手錶應用程式，連線至公開的 [bus-eta-api](https://bus-eta-api.kindisland-73c7bf0e.eastasia.azurecontainerapps.io)，在 **Garmin Descent Mk3**（`descentmk343mm` / `descentmk351mm`）上查詢公車到站、路線與收藏站牌。
+Garmin Connect IQ 手錶應用程式，連線至公開的 [bus-eta-api](https://bus-eta-api.kindisland-73c7bf0e.eastasia.azurecontainerapps.io)，在 **Garmin Descent Mk3**（`descentmk343mm` / `descentmk351mm`）上查詢公車到站、常用站牌／車次與附近站牌。
 
-## 功能摘要
+## 功能摘要（v0.2）
 
-- **常用站牌**：多筆收藏群組（同一站可存多組，含自訂名稱與路線篩選）
-- **站牌 ETA**：依收藏篩選顯示即將進站／X 分／未發車／末班已過
-- **路線站序**：即時車輛位置與各站 ETA，可切換去程／返程
-- **附近站牌 (GPS)**：500m 內站牌與距離
-- **搜尋路線**：數字 0–9 與台灣路線字首（藍、紅、綠、棕、橘、幹線、市民、內科）
-- **手機 6 碼同步**：與 [bus-eta-web](https://icy-desert-09000fd00.8.azurestaticapps.net) 配對匯入收藏
+主選單固定 4 項：
+
+1. **常用站牌** — 收藏站牌清單 → 站牌 ETA（重新整理／篩選路線／刪除收藏）
+2. **常用車次** — 同步下來的常用路線 → 路線站序（車輛標記、車牌、ETA、切換方向）
+3. **附近站牌** — GPS 定位後列出 500m 內站牌 → 站牌 ETA（可加入常用）
+4. **設置** — 建立同步 session，顯示可掃描 **QR Code**（每 4 秒輪詢；返回結束）
+
+其他：
+
+- 前景自動重新整理：站牌 ETA／路線站序每 **20 秒**（僅 `onShow` 啟動、`onHide` 停止）
+- 路線篩選相容 web 的 `routeUid:direction`（例如 `TPE16111:0`）
+- 路線站序標題與「切換方向」顯示目前 **去程／返程**
 
 ## 專案結構
 
@@ -17,29 +23,31 @@ Garmin Connect IQ 手錶應用程式，連線至公開的 [bus-eta-api](https://
 manifest.xml
 monkey.jungle
 resources/
-  drawables/          # Launcher 圖示
+  drawables/          # 60×60 launcher PNG
   strings/            # 英文預設字串
 resources-zht/
   strings/            # 繁體中文字串
 source/
-  bus-etaApp.mc       # 程式進入點
-  BusEtaApi.mc        # HTTPS API 客戶端
-  Constants.mc
-  EtaText.mc
-  FavoriteStorage.mc
-  JsonUtil.mc
-  HomeMenu.mc         # 首頁常用清單
-  StopEtaMenu.mc      # 站牌 ETA
-  RouteStopsView.mc   # 路線站序
-  NearbyView.mc       # GPS 附近站牌
-  RouteSearchHub.mc   # 路線搜尋鍵盤
-  SyncView.mc         # 6 碼同步
-  …（各畫面 Delegate）
+  bus-etaApp.mc
+  BusEtaApi.mc
+  Constants.mc        # API_BASE / WEB_BASE / AUTO_REFRESH_MS
+  QrEncoder.mc        # Monkey C QR（byte mode, ECC-L, V1–4）
+  HomeMenu.mc         # 四項主選單
+  FavoriteStopsMenu.mc
+  FavoriteRoutesMenu.mc
+  StopEtaMenu.mc
+  RouteStopsView.mc
+  NearbyView.mc
+  SyncView.mc         # QR 同步畫面
+  …
+tools/
+  qr_encoder_ref.py   # QR 參考實作
+  verify_v02.py       # 無 SDK 驗證腳本
 ```
 
 ## 編譯與簽章（本機 Connect IQ SDK）
 
-1. 安裝 [Garmin Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/)（建議 7.x 或 8.x）並設定 `connectiq` 環境。
+1. 安裝 [Garmin Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/)（建議 9.3.1）並設定 `connectiq` 環境。
 2. 在 [Garmin Developer Portal](https://apps.garmin.com/developer) 產生 **RSA-4096** 開發者金鑰（`developer_key.der`）。
 3. 於專案根目錄執行：
 
@@ -47,37 +55,37 @@ source/
 monkeyc -f monkey.jungle -o bin/bus-eta.iq \
   -y /path/to/developer_key.der \
   -d descentmk351mm_sim \
+  -l 3 \
   -w
 ```
 
-若要正式裝置檔，將 `-d` 改為 `descentmk351mm` 或 `descentmk343mm`，並視需要加上 `-e` 匯出上架用套件：
+正式裝置：
 
 ```bash
 monkeyc -f monkey.jungle -o bin/bus-eta.iq \
   -y /path/to/developer_key.der \
   -d descentmk351mm descentmk343mm \
+  -l 3 \
   -e
 ```
 
-4. 模擬器測試：
+## 無 SDK 驗證
 
 ```bash
-connectiq
-# 載入 bin/bus-eta.iq 至 Descent Mk3 模擬器
+python3 tools/verify_v02.py
 ```
 
-## Beta 上架（Garmin Connect IQ Store）
+會驗證：
 
-1. 登入 [Connect IQ Developer Portal](https://apps.garmin.com/developer)。
-2. 選擇應用程式 ID `da896f17-c52e-426a-8e20-ac45c2ddb99f`（或新建後與 `manifest.xml` 對齊）。
-3. 上傳 `-e` 產生的 `.iq` 套件，產品勾選 **Descent Mk3 43mm / 51mm**。
-4. 在 **Beta → Manage Testers** 加入測試者 Garmin 帳號或建立測試連結。
-5. 測試者於手機 **Garmin Connect** → **IQ Store** → **My Apps** 安裝 Beta 版。
+- QR 編碼可被解碼回 `https://icy-desert-09000fd00.8.azurestaticapps.net/?code=ABC123`
+- `routeUid:direction` 篩選邏輯
+- 字串／圖示／主選單與 20 秒自動重新整理接線
 
 ## API 後端
 
-- Base URL：`https://bus-eta-api.kindisland-73c7bf0e.eastasia.azurecontainerapps.io`
-- 手錶不內嵌 API Key；若即時 ETA 或同步建立／拉取回傳 **401**，請在 `bus-eta-api` 將手錶所需端點設為公開，或依產品規劃提供手錶專用存取（勿將金鑰寫進此 repo）。
+- API Base：`https://bus-eta-api.kindisland-73c7bf0e.eastasia.azurecontainerapps.io`
+- Web Base（QR）：`https://icy-desert-09000fd00.8.azurestaticapps.net`（`BusEtaConstants.WEB_BASE`）
+- 手錶不內嵌 API Key；若回傳 **401**，請在 API 將手錶所需端點設為公開。
 
 ### 主要端點
 
@@ -85,14 +93,14 @@ connectiq
 |------|------|------|
 | GET | `/api/v1/stops/{stopUid}/eta` | 單站 ETA |
 | GET | `/api/v1/stops/nearby?lat&lon&radius=500` | 附近站牌 |
-| GET | `/api/v1/routes/search?keyword=` | 路線搜尋 |
 | GET | `/api/v1/routes/uid/{routeUid}/eta?direction=` | 路線站序 |
-| POST | `/api/v1/sync/sessions` | 手錶建立 6 碼 |
-| GET | `/api/v1/sync/sessions/{code}` | 手錶拉取收藏 |
+| POST | `/api/v1/sync/sessions` | 建立同步碼 |
+| GET | `/api/v1/sync/sessions/{code}` | 拉取收藏 |
 
 ## 本機儲存
 
-收藏僅存於 `Application.Storage` 鍵 `favStops`，欄位含 `favoriteId`、`stopUid`、`stopName`、`customName`、`city`、`direction`、`routeFilter`（路線 UID／名稱陣列；空陣列表示全部路線）。
+- `favoriteStops`（相容舊鍵 `favStops`）
+- `favoriteRoutes`（由同步寫入，主選單「常用車次」讀取）
 
 ## 授權
 

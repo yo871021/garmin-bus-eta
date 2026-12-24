@@ -33,13 +33,6 @@ class BusEtaApi {
         Communications.makeWebRequest(url, params, _jsonGetOptions, method(:onResponse));
     }
 
-    function searchRoutes(keyword as String, callback as ApiCallback) as Void {
-        beginRequest(:routeSearch, callback);
-        var url = BusEtaConstants.API_BASE + "/api/v1/routes/search";
-        var params = { "keyword" => keyword } as Dictionary;
-        Communications.makeWebRequest(url, params, _jsonGetOptions, method(:onResponse));
-    }
-
     function fetchRouteEta(routeUid as String, direction as Number, callback as ApiCallback) as Void {
         beginRequest(:routeEta, callback);
         var url = BusEtaConstants.API_BASE + "/api/v1/routes/uid/" + routeUid + "/eta";

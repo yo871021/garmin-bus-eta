@@ -1,9 +1,15 @@
 <strings xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
-    <string id="AppName">公車到站</string>
-    <string id="home_title">常用站牌</string>
-    <string id="action_nearby">附近站牌 (GPS)</string>
-    <string id="action_search_route">搜尋路線</string>
-    <string id="action_sync">手機 6 碼同步</string>
+    <string id="AppName">Bus ETA TW</string>
+    <string id="home_title">公車到站</string>
+    <string id="action_fav_stops">常用站牌</string>
+    <string id="action_fav_routes">常用車次</string>
+    <string id="action_nearby">附近站牌</string>
+    <string id="action_settings">設置</string>
+    <string id="fav_stops_title">常用站牌</string>
+    <string id="fav_routes_title">常用車次</string>
+    <string id="no_fav_stops">尚無常用站牌</string>
+    <string id="no_fav_routes">尚無常用車次</string>
+    <string id="stops_count">%s 站</string>
     <string id="loading">載入中…</string>
     <string id="refresh">重新整理</string>
     <string id="filter_routes">篩選路線</string>
@@ -11,21 +17,15 @@
     <string id="add_favorite">加入常用站牌</string>
     <string id="error_network">網路錯誤</string>
     <string id="error_unauthorized">API 拒絕存取 (401)</string>
-    <string id="no_favorites">尚無收藏</string>
     <string id="all_routes">全部路線</string>
     <string id="gps_acquiring">定位中…</string>
     <string id="gps_failed">無法取得 GPS</string>
     <string id="no_nearby">附近沒有站牌</string>
-    <string id="search_hint">輸入路線編號</string>
-    <string id="search_clear">清除</string>
-    <string id="search_backspace">刪除</string>
-    <string id="search_go">搜尋</string>
-    <string id="sync_instruction">開啟手機網頁輸入此 6 碼</string>
-    <string id="sync_check">檢查同步</string>
+    <string id="sync_instruction">用手機掃描 QR</string>
     <string id="sync_success">同步完成</string>
     <string id="sync_pending">等待手機上傳…</string>
     <string id="sync_applied_version">已同步最新版 (v%s)</string>
-    <string id="sync_finish_hint">可繼續在網頁編輯；返回或確認結束</string>
+    <string id="sync_finish_hint">返回結束同步</string>
     <string id="direction_outbound">去程</string>
     <string id="direction_inbound">返程</string>
     <string id="switch_direction">切換方向</string>
@@ -37,5 +37,4 @@
     <string id="bus_marker">[公車]</string>
     <string id="menu_back">返回</string>
     <string id="save">儲存</string>
-    <string id="custom_name_prompt">自訂名稱</string>
 </strings>

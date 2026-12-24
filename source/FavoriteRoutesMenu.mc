@@ -1,0 +1,126 @@
+import Toybox.Lang;
+import Toybox.WatchUi;
+
+class FavoriteRoutesMenu extends WatchUi.Menu2 {
+
+    private var _routes as Array<Dictionary> = [];
+    private var _indexByItemId as Dictionary = {};
+
+    function initialize() {
+        Menu2.initialize({:title => WatchUi.loadResource(Rez.Strings.fav_routes_title)});
+        rebuild();
+    }
+
+    function onShow() as Void {
+        rebuild();
+        WatchUi.requestUpdate();
+    }
+
+    function routes() as Array<Dictionary> {
+        return _routes;
+    }
+
+    function indexFor(id as Lang.Object) as Number {
+        var v = _indexByItemId.get(id);
+        return v instanceof Number ? (v as Number) : -1;
+    }
+
+    function rebuild() as Void {
+        MenuUtil.clearMenu(self);
+        _indexByItemId = {};
+        _routes = FavoriteStorage.loadFavoriteRoutes();
+
+        if (_routes.size() == 0) {
+            addItem(
+                new WatchUi.MenuItem(
+                    WatchUi.loadResource(Rez.Strings.no_fav_routes) as String,
+                    null,
+                    :empty,
+                    {}
+                )
+            );
+            return;
+        }
+
+        for (var i = 0; i < _routes.size(); i += 1) {
+            var route = _routes[i] as Dictionary;
+            var name = JsonUtil.asString(route, "routeName");
+            if (name == null) {
+                name = JsonUtil.asString(route, "name");
+            }
+            if (name == null) {
+                name = JsonUtil.asString(route, "routeUid");
+            }
+            if (name == null) {
+                name = "—";
+            }
+
+            var dir = JsonUtil.asNumber(route, "direction");
+            if (dir == null) {
+                dir = JsonUtil.asNumber(route, "dir");
+            }
+            var sub as String? = null;
+            if (dir != null) {
+                sub = EtaText.directionLabel(dir as Number);
+            } else {
+                var dest = JsonUtil.asString(route, "destination");
+                if (dest == null) {
+                    dest = JsonUtil.asString(route, "headsign");
+                }
+                if (dest != null) {
+                    sub = dest;
+                }
+            }
+
+            var itemId = "fr" + i.toString();
+            _indexByItemId.put(itemId, i);
+            addItem(new WatchUi.MenuItem(name, sub, itemId, {}));
+        }
+    }
+}
+
+class FavoriteRoutesDelegate extends WatchUi.Menu2InputDelegate {
+
+    private var _menu as FavoriteRoutesMenu;
+
+    function initialize(menu as FavoriteRoutesMenu) {
+        Menu2InputDelegate.initialize();
+        _menu = menu;
+    }
+
+    function onSelect(item as MenuItem) as Void {
+        var id = item.getId();
+        if (id == :empty) {
+            return;
+        }
+        var idx = _menu.indexFor(id);
+        if (idx < 0 || idx >= _menu.routes().size()) {
+            return;
+        }
+        var route = _menu.routes()[idx] as Dictionary;
+        var routeUid = JsonUtil.asString(route, "routeUid");
+        if (routeUid == null) {
+            return;
+        }
+        var routeName = JsonUtil.asString(route, "routeName");
+        if (routeName == null) {
+            routeName = JsonUtil.asString(route, "name");
+        }
+        if (routeName == null) {
+            routeName = routeUid;
+        }
+        var dir = JsonUtil.asNumber(route, "direction");
+        if (dir == null) {
+            dir = JsonUtil.asNumber(route, "dir");
+        }
+        if (dir == null) {
+            dir = 0;
+        }
+        var routeView = new RouteStopsView(routeUid, routeName, dir as Number);
+        WatchUi.pushView(routeView, new RouteStopsDelegate(routeView), WatchUi.SLIDE_LEFT);
+    }
+
+    function onBack() as Void {
+        WatchUi.popView(WatchUi.SLIDE_RIGHT);
+    }
+}

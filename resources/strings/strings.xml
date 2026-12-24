@@ -1,9 +1,15 @@
 <strings xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
-    <string id="AppName">Bus ETA</string>
-    <string id="home_title">Favorites</string>
-    <string id="action_nearby">Nearby (GPS)</string>
-    <string id="action_search_route">Search route</string>
-    <string id="action_sync">Phone sync (6-digit)</string>
+    <string id="AppName">Bus ETA TW</string>
+    <string id="home_title">Bus ETA TW</string>
+    <string id="action_fav_stops">Favorite stops</string>
+    <string id="action_fav_routes">Favorite routes</string>
+    <string id="action_nearby">Nearby stops</string>
+    <string id="action_settings">Settings</string>
+    <string id="fav_stops_title">Favorite stops</string>
+    <string id="fav_routes_title">Favorite routes</string>
+    <string id="no_fav_stops">No favorite stops</string>
+    <string id="no_fav_routes">No favorite routes</string>
+    <string id="stops_count">%s stops</string>
     <string id="loading">Loading…</string>
     <string id="refresh">Refresh</string>
     <string id="filter_routes">Filter routes</string>
@@ -11,21 +17,15 @@
     <string id="add_favorite">Add to favorites</string>
     <string id="error_network">Network error</string>
     <string id="error_unauthorized">API access denied (401)</string>
-    <string id="no_favorites">No favorites yet</string>
     <string id="all_routes">All routes</string>
     <string id="gps_acquiring">Getting GPS…</string>
     <string id="gps_failed">GPS unavailable</string>
     <string id="no_nearby">No nearby stops</string>
-    <string id="search_hint">Enter route no.</string>
-    <string id="search_clear">Clear</string>
-    <string id="search_backspace">Del</string>
-    <string id="search_go">Search</string>
-    <string id="sync_instruction">Open the web app and enter this 6-digit code</string>
-    <string id="sync_check">Check sync</string>
+    <string id="sync_instruction">Scan with phone</string>
     <string id="sync_success">Sync complete</string>
     <string id="sync_pending">Waiting for phone…</string>
     <string id="sync_applied_version">Updated (v%s)</string>
-    <string id="sync_finish_hint">Keep editing on web; Back or SELECT to finish</string>
+    <string id="sync_finish_hint">Back to exit</string>
     <string id="direction_outbound">Outbound</string>
     <string id="direction_inbound">Inbound</string>
     <string id="switch_direction">Switch direction</string>
@@ -37,5 +37,4 @@
     <string id="bus_marker">[BUS]</string>
     <string id="menu_back">Back</string>
     <string id="save">Save</string>
-    <string id="custom_name_prompt">Custom name</string>
 </strings>

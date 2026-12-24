@@ -2,19 +2,23 @@ import Toybox.Lang;
 
 module BusEtaConstants {
     const API_BASE = "https://bus-eta-api.kindisland-73c7bf0e.eastasia.azurecontainerapps.io";
+    const WEB_BASE = "https://icy-desert-09000fd00.8.azurestaticapps.net";
     const STORAGE_FAV_STOPS = "favoriteStops";
     const STORAGE_FAV_STOPS_LEGACY = "favStops";
     const STORAGE_FAV_ROUTES = "favoriteRoutes";
     const NEARBY_RADIUS_M = 500;
+    const AUTO_REFRESH_MS = 20000;
+    const SYNC_POLL_MS = 4000;
+    const QR_QUIET_ZONE = 4;
 
     // Menu / navigation symbols
+    const ID_FAV_STOPS = :favStops;
+    const ID_FAV_ROUTES = :favRoutes;
     const ID_NEARBY = :nearby;
-    const ID_SEARCH_ROUTE = :searchRoute;
-    const ID_SYNC = :sync;
+    const ID_SETTINGS = :settings;
     const ID_REFRESH = :refresh;
     const ID_FILTER = :filter;
     const ID_DELETE_FAV = :deleteFav;
     const ID_ADD_FAV = :addFav;
     const ID_SWITCH_DIR = :switchDir;
-    const ID_CHECK_SYNC = :checkSync;
 }
