@@ -29,7 +29,7 @@ module SyncQrPainter {
         paintQr(dc, w, h, codeLabel, codeLen, qrRows as Array<String>);
     }
 
-    private function paintFallback(
+    hidden function paintFallback(
         dc as Dc,
         w as Number,
         h as Number,
@@ -76,7 +76,7 @@ module SyncQrPainter {
         }
     }
 
-    private function paintQr(
+    hidden function paintQr(
         dc as Dc,
         w as Number,
         h as Number,
