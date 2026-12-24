@@ -22,8 +22,10 @@ class StopEtaDelegate extends WatchUi.Menu2InputDelegate {
             return;
         }
         if (id == BusEtaConstants.ID_DELETE_FAV && _menu.hasFavorite()) {
-            var favId = _menu.context().get("favoriteId") as String;
-            FavoriteStorage.removeById(favId);
+            var favId = JsonUtil.asString(_menu.context(), "favoriteId");
+            if (favId != null) {
+                FavoriteStorage.removeById(favId);
+            }
             WatchUi.popView(WatchUi.SLIDE_RIGHT);
             return;
         }
@@ -38,9 +40,15 @@ class StopEtaDelegate extends WatchUi.Menu2InputDelegate {
         var idx = _menu.rowIndexFromId(id);
         if (idx >= 0 && idx < _menu.etaRows().size()) {
             var row = _menu.etaRows()[idx] as Dictionary;
-            var routeUid = row.get("routeUid") as String;
-            var routeName = row.get("routeName") as String;
-            var dir = row.get("dir") as Number;
+            var routeUid = JsonUtil.asString(row, "routeUid");
+            var routeName = JsonUtil.asString(row, "routeName");
+            if (routeUid == null || routeName == null) {
+                return;
+            }
+            var dir = JsonUtil.asNumber(row, "dir");
+            if (dir == null) {
+                dir = 0;
+            }
             var routeView = new RouteStopsView(routeUid, routeName, dir);
             WatchUi.pushView(routeView, new RouteStopsDelegate(routeView), WatchUi.SLIDE_LEFT);
         }
@@ -48,12 +56,17 @@ class StopEtaDelegate extends WatchUi.Menu2InputDelegate {
 
     private function addEphemeralFavorite() as Void {
         var ctx = _menu.context();
+        var stopUid = JsonUtil.asString(ctx, "stopUid");
+        if (stopUid == null || stopUid.length() == 0) {
+            return;
+        }
+        var stopName = JsonUtil.asString(ctx, "stopName");
         var fav = {
             "favoriteId" => FavoriteStorage.newFavoriteId(),
-            "stopUid" => ctx.get("stopUid"),
-            "stopName" => ctx.get("stopName"),
-            "customName" => ctx.get("stopName"),
-            "city" => ctx.get("city"),
+            "stopUid" => stopUid,
+            "stopName" => stopName,
+            "customName" => stopName,
+            "city" => JsonUtil.asString(ctx, "city"),
             "direction" => null,
             "routeFilter" => [] as Array<String>,
         } as Dictionary;

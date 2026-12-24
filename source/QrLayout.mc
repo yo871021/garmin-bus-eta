@@ -1,13 +1,14 @@
 import Toybox.Lang;
-import Toybox.Math;
 
 //! Round-AMOLED QR layout: keep the white quiet-zone square strictly inside
 //! the inscribed square of the circular display (390×390 / 454×454).
+//! Pure integer math only — no Toybox.Math, Float, or Double.
 module QrLayout {
 
-    //! floor(diameter / sqrt(2)) - safetyInset
+    //! Approx floor(diameter / sqrt(2)) - safetyInset using 705/1000 ≈ 0.705
+    //! (strictly inside 1/sqrt(2) ≈ 0.7071 so corners stay in the circle).
     function inscribedSquare(diameter as Number, safetyInset as Number) as Number {
-        var side = Math.floor(diameter.toFloat() / Math.sqrt(2.0)).toNumber() - safetyInset;
+        var side = (diameter * 705) / 1000 - safetyInset;
         if (side < 1) {
             return 1;
         }

@@ -17,9 +17,12 @@ class StopEtaMenu extends WatchUi.Menu2 {
         _context = context;
         _hasFavorite = hasFavorite;
         _api = new BusEtaApi();
-        var title = context.get("customName") as String;
+        var title = JsonUtil.asString(context, "customName");
         if (title == null || title.length() == 0) {
-            title = context.get("stopName") as String;
+            title = JsonUtil.asString(context, "stopName");
+        }
+        if (title == null || title.length() == 0) {
+            title = "—";
         }
         Menu2.initialize({:title => title});
         setStatus(WatchUi.loadResource(Rez.Strings.loading) as String);
@@ -60,12 +63,19 @@ class StopEtaMenu extends WatchUi.Menu2 {
         if (silent && _requestInFlight) {
             return;
         }
+        var stopUid = JsonUtil.asString(_context, "stopUid");
+        if (stopUid == null || stopUid.length() == 0) {
+            if (!silent) {
+                setStatus(WatchUi.loadResource(Rez.Strings.error_network) as String);
+                WatchUi.requestUpdate();
+            }
+            return;
+        }
         _requestInFlight = true;
         _silentLoad = silent;
         if (!silent) {
             setStatus(WatchUi.loadResource(Rez.Strings.loading) as String);
         }
-        var stopUid = _context.get("stopUid") as String;
         _api.fetchStopEta(stopUid, method(:onEtaResponse));
     }
 
@@ -158,9 +168,15 @@ class StopEtaMenu extends WatchUi.Menu2 {
         } else {
             for (var i = 0; i < _etaRows.size(); i += 1) {
                 var row = _etaRows[i] as Dictionary;
-                var routeName = row.get("routeName") as String;
-                var etaLabel = row.get("etaLabel") as String;
-                var dest = row.get("destination") as String;
+                var routeName = JsonUtil.asString(row, "routeName");
+                if (routeName == null) {
+                    routeName = "—";
+                }
+                var etaLabel = JsonUtil.asString(row, "etaLabel");
+                if (etaLabel == null) {
+                    etaLabel = "";
+                }
+                var dest = JsonUtil.asString(row, "destination");
                 var sub = etaLabel;
                 if (dest != null && dest.length() > 0) {
                     sub = etaLabel + " · " + dest;

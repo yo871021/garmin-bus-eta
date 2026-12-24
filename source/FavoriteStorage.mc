@@ -13,7 +13,14 @@ module FavoriteStorage {
         if (!(stored instanceof Array)) {
             return [] as Array<Dictionary>;
         }
-        return stored as Array<Dictionary>;
+        var out = [] as Array<Dictionary>;
+        var arr = stored as Array;
+        for (var i = 0; i < arr.size(); i += 1) {
+            if (arr[i] instanceof Dictionary) {
+                out.add(arr[i] as Dictionary);
+            }
+        }
+        return out;
     }
 
     function saveAll(favorites as Array<Dictionary>) as Void {
@@ -49,8 +56,13 @@ module FavoriteStorage {
     function getById(favoriteId as String) as Dictionary? {
         var all = loadAll();
         for (var i = 0; i < all.size(); i += 1) {
-            var fav = all[i] as Dictionary;
-            if (favoriteId.equals(fav.get("favoriteId") as String)) {
+            var item = all[i];
+            if (!(item instanceof Dictionary)) {
+                continue;
+            }
+            var fav = item as Dictionary;
+            var id = JsonUtil.asString(fav, "favoriteId");
+            if (id != null && favoriteId.equals(id)) {
                 return fav;
             }
         }
@@ -59,10 +71,18 @@ module FavoriteStorage {
 
     function upsert(favorite as Dictionary) as Void {
         var all = loadAll();
-        var id = favorite.get("favoriteId") as String;
+        var id = JsonUtil.asString(favorite, "favoriteId");
+        if (id == null) {
+            return;
+        }
         var found = false;
         for (var i = 0; i < all.size(); i += 1) {
-            if (id.equals((all[i] as Dictionary).get("favoriteId") as String)) {
+            var item = all[i];
+            if (!(item instanceof Dictionary)) {
+                continue;
+            }
+            var existingId = JsonUtil.asString(item as Dictionary, "favoriteId");
+            if (existingId != null && id.equals(existingId)) {
                 all[i] = favorite;
                 found = true;
                 break;
@@ -77,7 +97,12 @@ module FavoriteStorage {
     function removeById(favoriteId as String) as Void {
         var all = loadAll();
         for (var i = all.size() - 1; i >= 0; i -= 1) {
-            if (favoriteId.equals((all[i] as Dictionary).get("favoriteId") as String)) {
+            var item = all[i];
+            if (!(item instanceof Dictionary)) {
+                continue;
+            }
+            var id = JsonUtil.asString(item as Dictionary, "favoriteId");
+            if (id != null && favoriteId.equals(id)) {
                 all.remove(all[i]);
             }
         }

@@ -126,6 +126,37 @@ module JsonUtil {
         return asString(data, "sessionCode");
     }
 
+    //! Server-computed QR modules: non-empty Array of Strings where each row
+    //! length equals qrRows.size(). Values are '1' (dark) / '0' (light).
+    //! Returns null if absent or invalid (caller falls back to text code).
+    function qrRowsFromResponse(data as Dictionary?) as Array<String>? {
+        if (data == null) {
+            return null;
+        }
+        var raw = data.get("qrRows");
+        if (!(raw instanceof Array)) {
+            return null;
+        }
+        var arr = raw as Array;
+        var n = arr.size();
+        if (n == 0) {
+            return null;
+        }
+        var out = [] as Array<String>;
+        for (var i = 0; i < n; i += 1) {
+            var item = arr[i];
+            if (!(item instanceof String)) {
+                return null;
+            }
+            var row = item as String;
+            if (row.length() != n) {
+                return null;
+            }
+            out.add(row);
+        }
+        return out;
+    }
+
     function statusFromResponse(data as Dictionary?) as String? {
         return asString(data, "status");
     }

@@ -16,7 +16,11 @@ class FavoriteStopsMenu extends WatchUi.Menu2 {
     }
 
     function resolveFavoriteId(itemId as Lang.Object) as String? {
-        return _favoriteIdByItemId.get(itemId) as String?;
+        var v = _favoriteIdByItemId.get(itemId);
+        if (v instanceof String) {
+            return v as String;
+        }
+        return null;
     }
 
     function rebuild() as Void {
@@ -37,15 +41,25 @@ class FavoriteStopsMenu extends WatchUi.Menu2 {
         }
 
         for (var i = 0; i < favorites.size(); i += 1) {
-            var fav = favorites[i] as Dictionary;
-            var custom = fav.get("customName") as String;
-            var stopName = fav.get("stopName") as String;
+            var item = favorites[i];
+            if (!(item instanceof Dictionary)) {
+                continue;
+            }
+            var fav = item as Dictionary;
+            var custom = JsonUtil.asString(fav, "customName");
+            var stopName = JsonUtil.asString(fav, "stopName");
             var label = custom != null && custom.length() > 0 ? custom : stopName;
+            if (label == null || label.length() == 0) {
+                label = "—";
+            }
             var sub = EtaText.filterSummary(FavoriteStorage.routeFilterFromFavorite(fav));
             if (stopName != null && label != null && !label.equals(stopName)) {
                 sub = stopName + " · " + sub;
             }
-            var favId = fav.get("favoriteId") as String;
+            var favId = JsonUtil.asString(fav, "favoriteId");
+            if (favId == null || favId.length() == 0) {
+                continue;
+            }
             var itemId = "fav" + i.toString();
             _favoriteIdByItemId.put(itemId, favId);
             addItem(new WatchUi.MenuItem(label, sub, itemId, {}));

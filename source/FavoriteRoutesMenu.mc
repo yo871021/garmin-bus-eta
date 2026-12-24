@@ -43,7 +43,11 @@ class FavoriteRoutesMenu extends WatchUi.Menu2 {
         }
 
         for (var i = 0; i < _routes.size(); i += 1) {
-            var route = _routes[i] as Dictionary;
+            var item = _routes[i];
+            if (!(item instanceof Dictionary)) {
+                continue;
+            }
+            var route = item as Dictionary;
             var name = JsonUtil.asString(route, "routeName");
             if (name == null) {
                 name = JsonUtil.asString(route, "name");
