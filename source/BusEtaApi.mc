@@ -47,12 +47,12 @@ class BusEtaApi {
         Communications.makeWebRequest(url, params, _jsonGetOptions, method(:onResponse));
     }
 
-    function createSyncSession(callback as ApiCallback) as Void {
+    function createSyncSession(body as Dictionary, callback as ApiCallback) as Void {
         beginRequest(:syncCreate, callback);
         var url = BusEtaConstants.API_BASE + "/api/v1/sync/sessions";
         Communications.makeWebRequest(
             url,
-            {},
+            body,
             {
                 :method => Communications.HTTP_REQUEST_METHOD_POST,
                 :headers => { "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON },

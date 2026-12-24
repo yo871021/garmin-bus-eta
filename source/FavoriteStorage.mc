@@ -8,6 +8,9 @@ module FavoriteStorage {
     function loadAll() as Array<Dictionary> {
         var stored = Storage.getValue(BusEtaConstants.STORAGE_FAV_STOPS);
         if (!(stored instanceof Array)) {
+            stored = Storage.getValue(BusEtaConstants.STORAGE_FAV_STOPS_LEGACY);
+        }
+        if (!(stored instanceof Array)) {
             return [] as Array<Dictionary>;
         }
         return stored as Array<Dictionary>;
@@ -15,6 +18,32 @@ module FavoriteStorage {
 
     function saveAll(favorites as Array<Dictionary>) as Void {
         Storage.setValue(BusEtaConstants.STORAGE_FAV_STOPS, favorites);
+    }
+
+    function loadFavoriteRoutes() as Array<Dictionary> {
+        var stored = Storage.getValue(BusEtaConstants.STORAGE_FAV_ROUTES);
+        if (!(stored instanceof Array)) {
+            return [] as Array<Dictionary>;
+        }
+        var out = [] as Array<Dictionary>;
+        var arr = stored as Array;
+        for (var i = 0; i < arr.size(); i += 1) {
+            if (arr[i] instanceof Dictionary) {
+                out.add(arr[i] as Dictionary);
+            }
+        }
+        return out;
+    }
+
+    function saveFavoriteRoutes(routes as Array<Dictionary>) as Void {
+        Storage.setValue(BusEtaConstants.STORAGE_FAV_ROUTES, routes);
+    }
+
+    function syncCreateBody() as Dictionary {
+        return {
+            "favoriteStops" => loadAll(),
+            "favoriteRoutes" => loadFavoriteRoutes(),
+        } as Dictionary;
     }
 
     function getById(favoriteId as String) as Dictionary? {
@@ -75,14 +104,26 @@ module FavoriteStorage {
     }
 
     function replaceFromSyncPayload(root as Dictionary) as Void {
-        var favStops = JsonUtil.asArray(root.get("favStops"));
-        if (favStops == null) {
-            favStops = JsonUtil.asArray(root);
-        }
-        if (favStops == null) {
+        var payload = JsonUtil.syncPayloadFromResponse(root);
+        if (payload == null) {
             return;
         }
 
+        var favStops = JsonUtil.asArray(payload.get("favoriteStops"));
+        if (favStops == null) {
+            favStops = JsonUtil.asArray(payload.get("favStops"));
+        }
+        if (favStops != null) {
+            saveAll(normalizeFavoriteStops(favStops));
+        }
+
+        var favRoutes = JsonUtil.asArray(payload.get("favoriteRoutes"));
+        if (favRoutes != null) {
+            saveFavoriteRoutes(normalizeFavoriteRoutes(favRoutes));
+        }
+    }
+
+    private function normalizeFavoriteStops(favStops as Array) as Array<Dictionary> {
         var normalized = [] as Array<Dictionary>;
         for (var i = 0; i < favStops.size(); i += 1) {
             var src = favStops[i];
@@ -109,6 +150,16 @@ module FavoriteStorage {
                 "routeFilter" => routeFilter,
             } as Dictionary);
         }
-        saveAll(normalized);
+        return normalized;
+    }
+
+    private function normalizeFavoriteRoutes(favRoutes as Array) as Array<Dictionary> {
+        var normalized = [] as Array<Dictionary>;
+        for (var i = 0; i < favRoutes.size(); i += 1) {
+            if (favRoutes[i] instanceof Dictionary) {
+                normalized.add(favRoutes[i] as Dictionary);
+            }
+        }
+        return normalized;
     }
 }

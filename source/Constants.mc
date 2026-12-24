@@ -2,7 +2,9 @@ import Toybox.Lang;
 
 module BusEtaConstants {
     const API_BASE = "https://bus-eta-api.kindisland-73c7bf0e.eastasia.azurecontainerapps.io";
-    const STORAGE_FAV_STOPS = "favStops";
+    const STORAGE_FAV_STOPS = "favoriteStops";
+    const STORAGE_FAV_STOPS_LEGACY = "favStops";
+    const STORAGE_FAV_ROUTES = "favoriteRoutes";
     const NEARBY_RADIUS_M = 500;
 
     // Menu / navigation symbols

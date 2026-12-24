@@ -24,6 +24,8 @@
     <string id="sync_check">檢查同步</string>
     <string id="sync_success">同步完成</string>
     <string id="sync_pending">等待手機上傳…</string>
+    <string id="sync_applied_version">已同步最新版 (v%s)</string>
+    <string id="sync_finish_hint">可繼續在網頁編輯；返回或確認結束</string>
     <string id="direction_outbound">去程</string>
     <string id="direction_inbound">返程</string>
     <string id="switch_direction">切換方向</string>

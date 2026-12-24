@@ -119,4 +119,26 @@ module JsonUtil {
     function statusFromResponse(data as Dictionary?) as String? {
         return asString(data, "status");
     }
+
+    function versionFromResponse(data as Dictionary?) as Number? {
+        if (data == null) {
+            return null;
+        }
+        var v = data.get("version");
+        if (v instanceof Number) {
+            return v as Number;
+        }
+        return asNumber(data, "version");
+    }
+
+    function syncPayloadFromResponse(data as Dictionary?) as Dictionary? {
+        if (data == null) {
+            return null;
+        }
+        var payload = data.get("payload");
+        if (payload instanceof Dictionary) {
+            return payload as Dictionary;
+        }
+        return data;
+    }
 }

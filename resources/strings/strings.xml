@@ -24,6 +24,8 @@
     <string id="sync_check">Check sync</string>
     <string id="sync_success">Sync complete</string>
     <string id="sync_pending">Waiting for phone…</string>
+    <string id="sync_applied_version">Updated (v%s)</string>
+    <string id="sync_finish_hint">Keep editing on web; Back or SELECT to finish</string>
     <string id="direction_outbound">Outbound</string>
     <string id="direction_inbound">Inbound</string>
     <string id="switch_direction">Switch direction</string>
