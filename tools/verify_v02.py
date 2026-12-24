@@ -294,7 +294,10 @@ def test_constants_and_strings() -> None:
 
     api = (ROOT / "source" / "BusEtaApi.mc").read_text()
     assert "_requestType" not in api
-    assert "Lang.Object?" in api
+    assert (
+        "function onResponse(responseCode as Number, data as Dictionary or String or Null)"
+        in api
+    )
 
     stop_eta = (ROOT / "source" / "StopEtaMenu.mc").read_text()
     route_stops = (ROOT / "source" / "RouteStopsView.mc").read_text()

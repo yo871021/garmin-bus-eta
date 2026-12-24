@@ -64,9 +64,9 @@ class BusEtaApi {
         _callback = callback;
     }
 
-    //! Accept any JSON body shape (Dictionary / String / Array / Null).
-    //! Never cast before handing data to the caller — callers instanceof-check.
-    function onResponse(responseCode as Number, data as Lang.Object?) as Void {
+    //! SDK 9.3.1 makeWebRequest requires this exact data union.
+    //! Callers still instanceof-check before casting.
+    function onResponse(responseCode as Number, data as Dictionary or String or Null) as Void {
         var cb = _callback;
         _callback = null;
         if (cb != null) {
