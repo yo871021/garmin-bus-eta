@@ -88,6 +88,17 @@ def test_constants_and_strings() -> None:
     assert "action_fav_stops" in eng
     assert "action_fav_routes" in eng
     assert "action_settings" in eng
+    assert "$1$ stops" in eng
+    assert "v$1$" in eng
+    assert "$1$ 站" in zht
+
+    # Follow-up bugfixes from codebase review
+    route_filter = (ROOT / "source" / "RouteFilterDelegate.mc").read_text()
+    assert "optionsReady" in route_filter
+    nearby = (ROOT / "source" / "NearbyView.mc").read_text()
+    assert "_active" in nearby
+    json_util = (ROOT / "source" / "JsonUtil.mc").read_text()
+    assert "instanceof Float" in json_util
 
     drawables = (ROOT / "resources" / "drawables" / "drawables.xml").read_text()
     assert "launcher_icon.png" in drawables

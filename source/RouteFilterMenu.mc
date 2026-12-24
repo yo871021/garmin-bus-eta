@@ -6,22 +6,29 @@ class RouteFilterMenu extends WatchUi.Menu2 {
     private var _favorite as Dictionary;
     var _routeOptions as Array<Dictionary> = [];
     private var _api as BusEtaApi or Null = null;
+    private var _optionsReady as Boolean = false;
 
     function initialize(favorite as Dictionary) {
         _favorite = favorite;
         _api = new BusEtaApi();
         Menu2.initialize({:title => WatchUi.loadResource(Rez.Strings.filter_routes)});
-        rebuildFromEta([] as Array<Dictionary>);
+        rebuildFromEta([] as Array<Dictionary>, false);
     }
 
     function onShow() as Void {
+        _optionsReady = false;
         var stopUid = _favorite.get("stopUid") as String;
         _api.fetchStopEta(stopUid, method(:onEtaResponse));
     }
 
     function onEtaResponse(code as Number, data as Lang.Object?) as Void {
         if (code != 200 || !(data instanceof Dictionary)) {
-            rebuildFromEta([] as Array<Dictionary>);
+            _optionsReady = false;
+            MenuUtil.clearMenu(self);
+            var msg = code == 401
+                ? (WatchUi.loadResource(Rez.Strings.error_unauthorized) as String)
+                : (WatchUi.loadResource(Rez.Strings.error_network) as String);
+            addItem(new WatchUi.MenuItem(msg, null, :status, {}));
             WatchUi.requestUpdate();
             return;
         }
@@ -35,7 +42,7 @@ class RouteFilterMenu extends WatchUi.Menu2 {
                 }
             }
         }
-        rebuildFromEta(rows);
+        rebuildFromEta(rows, true);
         WatchUi.requestUpdate();
     }
 
@@ -43,11 +50,16 @@ class RouteFilterMenu extends WatchUi.Menu2 {
         return _favorite;
     }
 
-    function rebuildFromEta(etas as Array<Dictionary>) as Void {
+    function optionsReady() as Boolean {
+        return _optionsReady;
+    }
+
+    function rebuildFromEta(etas as Array<Dictionary>, ready as Boolean) as Void {
         MenuUtil.clearMenu(self);
 
         var filter = FavoriteStorage.routeFilterFromFavorite(_favorite);
         _routeOptions = [] as Array<Dictionary>;
+        _optionsReady = false;
 
         if (etas.size() == 0) {
             addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.loading) as String, null, :status, {}));
@@ -73,6 +85,7 @@ class RouteFilterMenu extends WatchUi.Menu2 {
                 )
             );
         }
+        _optionsReady = ready && _routeOptions.size() > 0;
     }
 
     function selectedFilters() as Array<String> {

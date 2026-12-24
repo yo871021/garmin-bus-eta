@@ -9,7 +9,7 @@
     <string id="fav_routes_title">常用車次</string>
     <string id="no_fav_stops">尚無常用站牌</string>
     <string id="no_fav_routes">尚無常用車次</string>
-    <string id="stops_count">%s 站</string>
+    <string id="stops_count">$1$ 站</string>
     <string id="loading">載入中…</string>
     <string id="refresh">重新整理</string>
     <string id="filter_routes">篩選路線</string>
@@ -24,7 +24,7 @@
     <string id="sync_instruction">用手機掃描 QR</string>
     <string id="sync_success">同步完成</string>
     <string id="sync_pending">等待手機上傳…</string>
-    <string id="sync_applied_version">已同步最新版 (v%s)</string>
+    <string id="sync_applied_version">已同步最新版 (v$1$)</string>
     <string id="sync_finish_hint">返回結束同步</string>
     <string id="direction_outbound">去程</string>
     <string id="direction_inbound">返程</string>

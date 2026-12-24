@@ -27,6 +27,16 @@ module JsonUtil {
         if (v instanceof Number) {
             return v as Number;
         }
+        // JSON may decode distances / versions as Float.
+        if (v instanceof Float) {
+            return (v as Float).toNumber();
+        }
+        if (v instanceof Double) {
+            return (v as Double).toNumber();
+        }
+        if (v instanceof Long) {
+            return (v as Long).toNumber();
+        }
         return null;
     }
 

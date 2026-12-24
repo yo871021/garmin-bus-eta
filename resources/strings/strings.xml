@@ -9,7 +9,7 @@
     <string id="fav_routes_title">Favorite routes</string>
     <string id="no_fav_stops">No favorite stops</string>
     <string id="no_fav_routes">No favorite routes</string>
-    <string id="stops_count">%s stops</string>
+    <string id="stops_count">$1$ stops</string>
     <string id="loading">Loading…</string>
     <string id="refresh">Refresh</string>
     <string id="filter_routes">Filter routes</string>
@@ -24,7 +24,7 @@
     <string id="sync_instruction">Scan with phone</string>
     <string id="sync_success">Sync complete</string>
     <string id="sync_pending">Waiting for phone…</string>
-    <string id="sync_applied_version">Updated (v%s)</string>
+    <string id="sync_applied_version">Updated (v$1$)</string>
     <string id="sync_finish_hint">Back to exit</string>
     <string id="direction_outbound">Outbound</string>
     <string id="direction_inbound">Inbound</string>
