@@ -26,6 +26,9 @@
     <string id="sync_pending">Waiting for phone…</string>
     <string id="sync_applied_version">Updated (v$1$)</string>
     <string id="sync_finish_hint">Back to exit</string>
+    <string id="sync_waking">Waking server…</string>
+    <string id="sync_retrying">Retrying…</string>
+    <string id="sync_retry_hint">Press START to retry</string>
     <string id="direction_outbound">Outbound</string>
     <string id="direction_inbound">Inbound</string>
     <string id="switch_direction">Switch direction</string>

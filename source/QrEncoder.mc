@@ -1,12 +1,14 @@
 import Toybox.Lang;
 
 //! Lightweight QR Code encoder: byte mode, ECC-L, versions 1–4.
+//! Fixed Mask 0 only (Watchdog-safe: no 8-mask search / penalty scoring).
 //! Sufficient for sync URLs (~60–70 chars → Version 4 / 33×33).
 module QrEncoder {
 
     var _gfReady as Boolean = false;
     var _exp as Array<Number> = [] as Array<Number>;
     var _log as Array<Number> = [] as Array<Number>;
+    var _rsGenCache as Dictionary = {} as Dictionary;
 
     function encode(text as String) as Array<Array<Number>>? {
         if (text.length() == 0) {
@@ -23,28 +25,21 @@ module QrEncoder {
         var data = encodeData(text, dataCw);
         var ecc = rsEncode(data, eccCw);
         var codewords = [] as Array<Number>;
-        for (var i = 0; i < data.size(); i += 1) {
+        var i;
+        for (i = 0; i < data.size(); i += 1) {
             codewords.add(data[i] as Number);
         }
-        for (var e = 0; e < ecc.size(); e += 1) {
-            codewords.add(ecc[e] as Number);
+        for (i = 0; i < ecc.size(); i += 1) {
+            codewords.add(ecc[i] as Number);
         }
         var built = buildMatrix(version, codewords);
         var matrix = built[0] as Array<Array<Number>>;
         var reserved = built[1] as Array<Array<Boolean>>;
 
-        var best = null;
-        var bestScore = 2147483647;
-        for (var mask = 0; mask < 8; mask += 1) {
-            var masked = applyMask(matrix, reserved, mask);
-            placeFormat(masked, formatBits(mask));
-            var score = penalty(masked);
-            if (score < bestScore) {
-                bestScore = score;
-                best = masked;
-            }
-        }
-        return best;
+        // Fixed Mask 0: (r + c) % 2 == 0 — in-place, zero extra matrix copies.
+        applyMask0InPlace(matrix, reserved);
+        placeFormat(matrix, formatBits(0));
+        return matrix;
     }
 
     function sizeOf(matrix as Array<Array<Number>>) as Number {
@@ -124,6 +119,10 @@ module QrEncoder {
     }
 
     function rsGenerator(eccLen as Number) as Array<Number> {
+        var cached = _rsGenCache.get(eccLen);
+        if (cached != null) {
+            return cached as Array<Number>;
+        }
         var gen = [1] as Array<Number>;
         for (var i = 0; i < eccLen; i += 1) {
             var next = [] as Array<Number>;
@@ -139,6 +138,7 @@ module QrEncoder {
             }
             gen = next;
         }
+        _rsGenCache.put(eccLen, gen);
         return gen;
     }
 
@@ -403,54 +403,29 @@ module QrEncoder {
         reserved[8][8] = true;
     }
 
-    function applyMask(
+    //! Mask 0: flip data modules where (r + c) is even. Mutates matrix in place.
+    function applyMask0InPlace(
         matrix as Array<Array<Number>>,
-        reserved as Array<Array<Boolean>>,
-        mask as Number
-    ) as Array<Array<Number>> {
+        reserved as Array<Array<Boolean>>
+    ) as Void {
         var size = matrix.size();
-        var out = newBlank(size, 0);
         for (var r = 0; r < size; r += 1) {
+            var row = matrix[r] as Array<Number>;
+            var resRow = reserved[r] as Array<Boolean>;
             for (var c = 0; c < size; c += 1) {
-                var val = matrix[r][c] as Number;
+                var val = row[c] as Number;
                 if (val < 0) {
                     val = 0;
                 }
-                if (!(reserved[r][c] as Boolean) && maskFlip(mask, r, c)) {
+                if (!(resRow[c] as Boolean) && (((r + c) % 2) == 0)) {
                     val = val ^ 1;
                 }
-                out[r][c] = val;
+                row[c] = val;
             }
         }
-        return out;
     }
 
-    function maskFlip(mask as Number, r as Number, c as Number) as Boolean {
-        if (mask == 0) {
-            return ((r + c) % 2) == 0;
-        }
-        if (mask == 1) {
-            return (r % 2) == 0;
-        }
-        if (mask == 2) {
-            return (c % 3) == 0;
-        }
-        if (mask == 3) {
-            return ((r + c) % 3) == 0;
-        }
-        if (mask == 4) {
-            return ((r / 2 + c / 3) % 2) == 0;
-        }
-        if (mask == 5) {
-            return ((r * c) % 2 + (r * c) % 3) == 0;
-        }
-        if (mask == 6) {
-            return (((r * c) % 2 + (r * c) % 3) % 2) == 0;
-        }
-        return (((r + c) % 2 + (r * c) % 3) % 2) == 0;
-    }
-
-    //! ECC level L = 01
+    //! ECC level L = 01, mask pattern in low 3 bits.
     function formatBits(mask as Number) as Number {
         var data = (0x1 << 3) | mask;
         var rem = data << 10;
@@ -482,101 +457,5 @@ module QrEncoder {
             matrix[a[0] as Number][a[1] as Number] = bit;
             matrix[b[0] as Number][b[1] as Number] = bit;
         }
-    }
-
-    function penalty(matrix as Array<Array<Number>>) as Number {
-        var size = matrix.size();
-        var score = 0;
-        var r;
-        var c;
-        for (r = 0; r < size; r += 1) {
-            var run = 1;
-            for (c = 1; c < size; c += 1) {
-                if ((matrix[r][c] as Number) == (matrix[r][c - 1] as Number)) {
-                    run += 1;
-                } else {
-                    if (run >= 5) {
-                        score += 3 + (run - 5);
-                    }
-                    run = 1;
-                }
-            }
-            if (run >= 5) {
-                score += 3 + (run - 5);
-            }
-        }
-        for (c = 0; c < size; c += 1) {
-            var run2 = 1;
-            for (r = 1; r < size; r += 1) {
-                if ((matrix[r][c] as Number) == (matrix[r - 1][c] as Number)) {
-                    run2 += 1;
-                } else {
-                    if (run2 >= 5) {
-                        score += 3 + (run2 - 5);
-                    }
-                    run2 = 1;
-                }
-            }
-            if (run2 >= 5) {
-                score += 3 + (run2 - 5);
-            }
-        }
-        for (r = 0; r < size - 1; r += 1) {
-            for (c = 0; c < size - 1; c += 1) {
-                var v = matrix[r][c] as Number;
-                if (v == (matrix[r][c + 1] as Number)
-                    && v == (matrix[r + 1][c] as Number)
-                    && v == (matrix[r + 1][c + 1] as Number)) {
-                    score += 3;
-                }
-            }
-        }
-        for (r = 0; r < size; r += 1) {
-            for (c = 0; c < size - 6; c += 1) {
-                if (isFinderLikeRow(matrix, r, c)) {
-                    score += 40;
-                }
-            }
-        }
-        for (c = 0; c < size; c += 1) {
-            for (r = 0; r < size - 6; r += 1) {
-                if (isFinderLikeCol(matrix, r, c)) {
-                    score += 40;
-                }
-            }
-        }
-        var dark = 0;
-        for (r = 0; r < size; r += 1) {
-            for (c = 0; c < size; c += 1) {
-                dark += matrix[r][c] as Number;
-            }
-        }
-        var pct = (dark * 100) / (size * size);
-        var k = pct - 50;
-        if (k < 0) {
-            k = -k;
-        }
-        score += (k / 5) * 10;
-        return score;
-    }
-
-    function isFinderLikeRow(matrix as Array<Array<Number>>, r as Number, c as Number) as Boolean {
-        return (matrix[r][c] as Number) == 1
-            && (matrix[r][c + 1] as Number) == 0
-            && (matrix[r][c + 2] as Number) == 1
-            && (matrix[r][c + 3] as Number) == 1
-            && (matrix[r][c + 4] as Number) == 1
-            && (matrix[r][c + 5] as Number) == 0
-            && (matrix[r][c + 6] as Number) == 1;
-    }
-
-    function isFinderLikeCol(matrix as Array<Array<Number>>, r as Number, c as Number) as Boolean {
-        return (matrix[r][c] as Number) == 1
-            && (matrix[r + 1][c] as Number) == 0
-            && (matrix[r + 2][c] as Number) == 1
-            && (matrix[r + 3][c] as Number) == 1
-            && (matrix[r + 4][c] as Number) == 1
-            && (matrix[r + 5][c] as Number) == 0
-            && (matrix[r + 6][c] as Number) == 1;
     }
 }

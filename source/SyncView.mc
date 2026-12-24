@@ -9,10 +9,13 @@ class SyncView extends WatchUi.View {
     private var _status as String;
     private var _api as BusEtaApi or Null = null;
     private var _timer as Timer.Timer or Null = null;
+    private var _retryTimer as Timer.Timer or Null = null;
     private var _polling as Boolean = false;
     private var _lastAppliedVersion as Number = 0;
     private var _qr as Array<Array<Number>>? = null;
     private var _isActive as Boolean = false;
+    private var _createAttempt as Number = 0;
+    private var _awaitingManualRetry as Boolean = false;
 
     function initialize() {
         View.initialize();
@@ -28,14 +31,27 @@ class SyncView extends WatchUi.View {
     function onHide() as Void {
         _isActive = false;
         stopPolling();
+        stopRetryTimer();
     }
 
-    private function startSession() as Void {
+    //! Public so SyncDelegate can re-request a session after cold-start failure.
+    function startSession() as Void {
+        stopPolling();
+        stopRetryTimer();
         _code = "";
         _qr = null;
         _lastAppliedVersion = 0;
+        _createAttempt = 0;
+        _awaitingManualRetry = false;
         _status = WatchUi.loadResource(Rez.Strings.loading) as String;
         WatchUi.requestUpdate();
+        requestCreateSession();
+    }
+
+    private function requestCreateSession() as Void {
+        if (!_isActive) {
+            return;
+        }
         var body = FavoriteStorage.syncCreateBody();
         _api.createSyncSession(body, method(:onCreateResponse));
     }
@@ -45,15 +61,30 @@ class SyncView extends WatchUi.View {
             return;
         }
         if (code != 200 || !(data instanceof Dictionary)) {
-            _status = code == 401
-                ? (WatchUi.loadResource(Rez.Strings.error_unauthorized) as String)
-                : (WatchUi.loadResource(Rez.Strings.error_network) as String);
+            if (code != 401 && _createAttempt == 0) {
+                // Cold-start / BLE timeout: auto-retry once after a short delay.
+                _createAttempt = 1;
+                _status = WatchUi.loadResource(Rez.Strings.sync_waking) as String;
+                WatchUi.requestUpdate();
+                stopRetryTimer();
+                _retryTimer = new Timer.Timer();
+                _retryTimer.start(method(:onCreateRetry), BusEtaConstants.SYNC_CREATE_RETRY_MS, false);
+                return;
+            }
+            _awaitingManualRetry = true;
+            if (code == 401) {
+                _status = WatchUi.loadResource(Rez.Strings.error_unauthorized) as String;
+            } else {
+                var net = WatchUi.loadResource(Rez.Strings.error_network) as String;
+                _status = net + " (" + code.format("%d") + ")";
+            }
             WatchUi.requestUpdate();
             return;
         }
         var dict = data as Dictionary;
         var c = JsonUtil.syncCodeFromResponse(dict);
         if (c == null || c.length() < 6) {
+            _awaitingManualRetry = true;
             _status = WatchUi.loadResource(Rez.Strings.error_network) as String;
             WatchUi.requestUpdate();
             return;
@@ -64,10 +95,25 @@ class SyncView extends WatchUi.View {
             _lastAppliedVersion = initialVersion;
         }
         var url = BusEtaConstants.WEB_BASE + "/?code=" + _code;
-        _qr = QrEncoder.encode(url);
+        _qr = null;
+        try {
+            _qr = QrEncoder.encode(url);
+        } catch (ex) {
+            _qr = null;
+        }
         _status = WatchUi.loadResource(Rez.Strings.sync_pending) as String;
         startPolling();
         WatchUi.requestUpdate();
+    }
+
+    function onCreateRetry() as Void {
+        _retryTimer = null;
+        if (!_isActive) {
+            return;
+        }
+        _status = WatchUi.loadResource(Rez.Strings.sync_retrying) as String;
+        WatchUi.requestUpdate();
+        requestCreateSession();
     }
 
     function pollOnce() as Void {
@@ -145,6 +191,13 @@ class SyncView extends WatchUi.View {
         _polling = false;
     }
 
+    private function stopRetryTimer() as Void {
+        if (_retryTimer != null) {
+            _retryTimer.stop();
+            _retryTimer = null;
+        }
+    }
+
     function onUpdate(dc as Dc) as Void {
         var w = dc.getWidth();
         var h = dc.getHeight();
@@ -154,13 +207,41 @@ class SyncView extends WatchUi.View {
 
         if (_qr == null) {
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(
-                w / 2,
-                h / 2,
-                Graphics.FONT_SMALL,
-                _status,
-                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
-            );
+            if (_code.length() >= 6) {
+                // Encode failed or skipped: still show the 6-char code for manual entry.
+                dc.drawText(
+                    w / 2,
+                    h / 2 - 14,
+                    Graphics.FONT_MEDIUM,
+                    _code,
+                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
+                );
+                dc.drawText(
+                    w / 2,
+                    h / 2 + 18,
+                    Graphics.FONT_XTINY,
+                    _status,
+                    Graphics.TEXT_JUSTIFY_CENTER
+                );
+            } else {
+                dc.drawText(
+                    w / 2,
+                    h / 2,
+                    Graphics.FONT_SMALL,
+                    _status,
+                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
+                );
+                if (_awaitingManualRetry) {
+                    var hint = WatchUi.loadResource(Rez.Strings.sync_retry_hint) as String;
+                    dc.drawText(
+                        w / 2,
+                        h / 2 + 28,
+                        Graphics.FONT_XTINY,
+                        hint,
+                        Graphics.TEXT_JUSTIFY_CENTER
+                    );
+                }
+            }
             return;
         }
 
@@ -177,18 +258,28 @@ class SyncView extends WatchUi.View {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_WHITE);
         dc.fillRectangle(originX, originY, qrPx, qrPx);
 
+        // Merge horizontal runs of dark modules into fewer, wider fillRectangle calls.
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         for (var r = 0; r < modules; r += 1) {
             var row = matrix[r] as Array<Number>;
-            for (var c = 0; c < modules; c += 1) {
-                if ((row[c] as Number) != 0) {
-                    dc.fillRectangle(
-                        originX + (c + quiet) * modulePx,
-                        originY + (r + quiet) * modulePx,
-                        modulePx,
-                        modulePx
-                    );
+            var y = originY + (r + quiet) * modulePx;
+            var c = 0;
+            while (c < modules) {
+                if ((row[c] as Number) == 0) {
+                    c += 1;
+                    continue;
                 }
+                var runStart = c;
+                c += 1;
+                while (c < modules && (row[c] as Number) != 0) {
+                    c += 1;
+                }
+                dc.fillRectangle(
+                    originX + (runStart + quiet) * modulePx,
+                    y,
+                    (c - runStart) * modulePx,
+                    modulePx
+                );
             }
         }
 
@@ -202,12 +293,21 @@ class SyncView extends WatchUi.View {
 
 class SyncDelegate extends WatchUi.BehaviorDelegate {
 
+    private var _view as SyncView;
+
     function initialize(view as SyncView) {
         BehaviorDelegate.initialize();
+        _view = view;
     }
 
     function onBack() as Boolean {
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        return true;
+    }
+
+    //! START / SELECT: retry session creation after network / cold-start failure.
+    function onSelect() as Boolean {
+        _view.startSession();
         return true;
     }
 }

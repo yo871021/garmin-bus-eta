@@ -60,6 +60,7 @@ def qr_layout(screen: int, modules: int, quiet: int = QUIET, label_space: int = 
 def test_qr_roundtrip() -> None:
     matrix, version, mask = encode(URL)
     assert version == 4, version
+    assert mask == 0, mask
     assert len(matrix) == 33
 
     import cv2
@@ -85,9 +86,10 @@ def test_round_screen_qr_fit_and_decode() -> None:
     import cv2
     import numpy as np
 
-    matrix, version, _mask = encode(URL)
+    matrix, version, mask = encode(URL)
     modules = len(matrix)
     assert version == 4 and modules == 33
+    assert mask == 0, mask
 
     for screen in (390, 454):
         module_px, qr_px, ox, oy, _label_y = qr_layout(screen, modules, QUIET, 40)
@@ -187,6 +189,21 @@ def test_constants_and_strings() -> None:
     sync = (ROOT / "source" / "SyncView.mc").read_text()
     assert "_isActive" in sync
     assert "QrLayout.compute" in sync
+    assert "try {" in sync and "QrEncoder.encode" in sync
+    assert "onCreateRetry" in sync
+    assert "sync_waking" in sync
+    assert "onSelect" in sync
+    assert "fillRectangle" in sync
+
+    qr = (ROOT / "source" / "QrEncoder.mc").read_text()
+    assert "applyMask0InPlace" in qr
+    assert "penalty(" not in qr
+    assert "for (var mask = 0; mask < 8" not in qr
+    assert "formatBits(0)" in qr
+
+    assert "SYNC_CREATE_RETRY_MS = 2000" in constants
+    assert "sync_waking" in eng and "sync_retrying" in eng
+    assert "喚醒伺服器中" in zht and "重試中" in zht
 
     stop_eta = (ROOT / "source" / "StopEtaMenu.mc").read_text()
     route_stops = (ROOT / "source" / "RouteStopsView.mc").read_text()
