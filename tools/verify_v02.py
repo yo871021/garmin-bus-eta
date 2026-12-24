@@ -410,7 +410,7 @@ def test_constants_and_strings() -> None:
         "function onResponse(responseCode as Number, data as Dictionary or String or Null)"
         in api
     )
-    # Watch heartbeat query param + DELETE close.
+    # Watch heartbeat query param + sinceVersion conditional poll + DELETE close.
     assert '"client" => "watch"' in api or "'client' => 'watch'" in api
     assert "closeSyncSession" in api
     assert "HTTP_REQUEST_METHOD_DELETE" in api
@@ -423,6 +423,9 @@ def test_constants_and_strings() -> None:
     assert '"client"' in fetch_sync.group(0) and "watch" in fetch_sync.group(0), (
         "fetchSyncSession must pass client=watch heartbeat param"
     )
+    assert "sinceVersion" in fetch_sync.group(0), (
+        "fetchSyncSession must pass sinceVersion for conditional 304 polls"
+    )
     close_sync = re.search(
         r"function closeSyncSession\(.*?^    \}",
         api,
@@ -430,6 +433,39 @@ def test_constants_and_strings() -> None:
     )
     assert close_sync is not None, "closeSyncSession not found"
     assert "HTTP_REQUEST_METHOD_DELETE" in close_sync.group(0)
+
+    # Sync poll: sinceVersion from _lastAppliedVersion; 304 = clean no-change heartbeat.
+    assert "_lastAppliedVersion" in sync
+    assert "fetchSyncSession(_code as String, _lastAppliedVersion" in sync or (
+        "fetchSyncSession" in sync and "_lastAppliedVersion" in sync
+    )
+    poll_once = re.search(
+        r"function pollOnce\(\) as Void \{.*?^    \}",
+        sync,
+        re.S | re.M,
+    )
+    assert poll_once is not None, "pollOnce not found"
+    assert "_lastAppliedVersion" in poll_once.group(0), (
+        "pollOnce must pass _lastAppliedVersion as sinceVersion"
+    )
+    fetch_cb = re.search(
+        r"function onFetchResponse\(.*?^    \}",
+        sync,
+        re.S | re.M,
+    )
+    assert fetch_cb is not None, "onFetchResponse not found"
+    assert "code == 304" in fetch_cb.group(0), (
+        "onFetchResponse must treat HTTP 304 as successful no-change"
+    )
+    # 304 branch must not call replaceFromSyncPayload / set error status.
+    m304 = re.search(
+        r"if \(code == 304\) \{.*?^        \}",
+        fetch_cb.group(0),
+        re.S | re.M,
+    )
+    assert m304 is not None, "304 handling block not found"
+    assert "replaceFromSyncPayload" not in m304.group(0)
+    assert "error_" not in m304.group(0)
 
     stop_eta = (ROOT / "source" / "StopEtaMenu.mc").read_text()
     route_stops = (ROOT / "source" / "RouteStopsView.mc").read_text()

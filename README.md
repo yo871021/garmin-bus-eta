@@ -9,7 +9,7 @@ Garmin Connect IQ 手錶應用程式，連線至公開的 [bus-eta-api](https://
 1. **常用站牌** — 收藏站牌清單 → 站牌 ETA（重新整理／篩選路線／刪除收藏）
 2. **常用車次** — 同步下來的常用路線 → 路線站序（車輛標記、車牌、ETA）；**START** 開啟「路線操作」（切換方向／重新整理）
 3. **附近站牌** — GPS 定位後列出 500m 內站牌 → 站牌 ETA（可加入常用）
-4. **設置** — 建立同步 session，顯示伺服器計算的 **QR Code**（`qrRows`；每 4 秒輪詢並帶 `?client=watch` 心跳；返回時確認後 `DELETE` 關閉）
+4. **設置** — 建立同步 session，顯示伺服器計算的 **QR Code**（`qrRows`；每 4 秒輪詢 `?client=watch&sinceVersion=`；無變更 `304`；返回時確認後 `DELETE` 關閉）
 
 其他：
 
@@ -82,7 +82,7 @@ python3 tools/verify_v02.py
 - 純整數 `QrLayout` 在 390×390／454×454 圓螢幕內（含 quiet zone）且 OpenCV 圓遮罩解碼成功
 - `routeUid:direction` 篩選邏輯
 - 字串／圖示／主選單與 10 秒自動重新整理接線（含已移除 on-device `QrEncoder`）
-- QR 離開確認（`CONFIRM_YES` → `DELETE`）、同步輪詢 `client=watch` 心跳
+- QR 離開確認（`CONFIRM_YES` → `DELETE`）、同步輪詢 `client=watch` + `sinceVersion`（`304` 無變更心跳）
 
 ## API 後端
 
@@ -98,7 +98,7 @@ python3 tools/verify_v02.py
 | GET | `/api/v1/stops/nearby?lat&lon&radius=500` | 附近站牌 |
 | GET | `/api/v1/routes/uid/{routeUid}/eta?direction=` | 路線站序 |
 | POST | `/api/v1/sync/sessions` | 建立同步碼（回傳 `code` + 可選 `qrSize`/`qrRows`） |
-| GET | `/api/v1/sync/sessions/{code}?client=watch` | 拉取收藏（手錶心跳，刷新 `watchLastSeenAt`） |
+| GET | `/api/v1/sync/sessions/{code}?client=watch&sinceVersion=` | 拉取收藏（手錶心跳；無變更時 `304`） |
 | DELETE | `/api/v1/sync/sessions/{code}` | 手錶離開設置頁時關閉 session（`CLOSED`） |
 
 `POST /api/v1/sync/sessions` 的 `qrRows` 為 `qrSize` 條字串，每條長度 `qrSize`，`'1'`＝深色模組、`'0'`＝淺色（不含 quiet zone；手錶端加 `QR_QUIET_ZONE = 4`）。若欄位缺失或無效，畫面改顯示 6 碼同步碼，不會崩潰。

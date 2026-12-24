@@ -146,12 +146,17 @@ class SyncView extends WatchUi.View {
             return;
         }
         _polling = true;
-        _api.fetchSyncSession(_code as String, method(:onFetchResponse));
+        // Conditional poll: backend returns 304 when version has not advanced.
+        _api.fetchSyncSession(_code as String, _lastAppliedVersion, method(:onFetchResponse));
     }
 
     function onFetchResponse(code as Number, data as Lang.Object?) as Void {
         _polling = false;
         if (!_isActive) {
+            return;
+        }
+        // 304 Not Modified = successful no-change heartbeat: keep polling, no error, no storage write.
+        if (code == 304) {
             return;
         }
         if (code != 200 || !(data instanceof Dictionary)) {
