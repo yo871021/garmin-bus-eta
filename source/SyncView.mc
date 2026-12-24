@@ -11,6 +11,8 @@ class SyncView extends WatchUi.View {
     private var _timer as Timer.Timer or Null = null;
     private var _polling as Boolean = false;
     private var _lastAppliedVersion as Number = 0;
+    private var _qr as Array<Array<Number>>? = null;
+    private var _isActive as Boolean = false;
 
     function initialize() {
         View.initialize();
@@ -19,15 +21,18 @@ class SyncView extends WatchUi.View {
     }
 
     function onShow() as Void {
+        _isActive = true;
         startSession();
     }
 
     function onHide() as Void {
+        _isActive = false;
         stopPolling();
     }
 
     private function startSession() as Void {
         _code = "";
+        _qr = null;
         _lastAppliedVersion = 0;
         _status = WatchUi.loadResource(Rez.Strings.loading) as String;
         WatchUi.requestUpdate();
@@ -36,6 +41,9 @@ class SyncView extends WatchUi.View {
     }
 
     function onCreateResponse(code as Number, data as Lang.Object?) as Void {
+        if (!_isActive) {
+            return;
+        }
         if (code != 200 || !(data instanceof Dictionary)) {
             _status = code == 401
                 ? (WatchUi.loadResource(Rez.Strings.error_unauthorized) as String)
@@ -55,27 +63,26 @@ class SyncView extends WatchUi.View {
         if (initialVersion != null) {
             _lastAppliedVersion = initialVersion;
         }
+        var url = BusEtaConstants.WEB_BASE + "/?code=" + _code;
+        _qr = QrEncoder.encode(url);
         _status = WatchUi.loadResource(Rez.Strings.sync_pending) as String;
         startPolling();
         WatchUi.requestUpdate();
     }
 
     function pollOnce() as Void {
-        if (_code.length() == 0 || _polling) {
+        if (!_isActive || _code.length() == 0 || _polling) {
             return;
         }
         _polling = true;
         _api.fetchSyncSession(_code, method(:onFetchResponse));
     }
 
-    function finishAndReturnHome() as Void {
-        stopPolling();
-        var home = new HomeMenu();
-        WatchUi.switchToView(home, new HomeMenuDelegate(home), WatchUi.SLIDE_LEFT);
-    }
-
     function onFetchResponse(code as Number, data as Lang.Object?) as Void {
         _polling = false;
+        if (!_isActive) {
+            return;
+        }
         if (code != 200 || !(data instanceof Dictionary)) {
             WatchUi.requestUpdate();
             return;
@@ -121,9 +128,12 @@ class SyncView extends WatchUi.View {
     }
 
     private function startPolling() as Void {
+        if (!_isActive) {
+            return;
+        }
         stopPolling();
         _timer = new Timer.Timer();
-        _timer.start(method(:pollOnce), 4000, true);
+        _timer.start(method(:pollOnce), BusEtaConstants.SYNC_POLL_MS, true);
         pollOnce();
     }
 
@@ -136,39 +146,68 @@ class SyncView extends WatchUi.View {
     }
 
     function onUpdate(dc as Dc) as Void {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
+
+        if (_qr == null) {
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(
+                w / 2,
+                h / 2,
+                Graphics.FONT_SMALL,
+                _status,
+                Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
+            );
+            return;
+        }
+
+        var matrix = _qr as Array<Array<Number>>;
+        var modules = matrix.size();
+        var quiet = BusEtaConstants.QR_QUIET_ZONE;
+        var layout = QrLayout.compute(w, h, modules, quiet, 40);
+        var modulePx = layout[0] as Number;
+        var qrPx = layout[1] as Number;
+        var originX = layout[2] as Number;
+        var originY = layout[3] as Number;
+        var labelY = layout[4] as Number;
+
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_WHITE);
+        dc.fillRectangle(originX, originY, qrPx, qrPx);
+
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        for (var r = 0; r < modules; r += 1) {
+            var row = matrix[r] as Array<Number>;
+            for (var c = 0; c < modules; c += 1) {
+                if ((row[c] as Number) != 0) {
+                    dc.fillRectangle(
+                        originX + (c + quiet) * modulePx,
+                        originY + (r + quiet) * modulePx,
+                        modulePx,
+                        modulePx
+                    );
+                }
+            }
+        }
+
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-
-        var w = dc.getWidth();
-        var hint = WatchUi.loadResource(Rez.Strings.sync_instruction) as String;
-        dc.drawText(w / 2, 40, Graphics.FONT_SMALL, hint, Graphics.TEXT_JUSTIFY_CENTER);
-
-        var codeText = _code.length() > 0 ? _code : "------";
-        dc.drawText(w / 2, w / 2, Graphics.FONT_LARGE, codeText, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-
-        dc.drawText(w / 2, dc.getHeight() - 70, Graphics.FONT_TINY, _status, Graphics.TEXT_JUSTIFY_CENTER);
-        var finishHint = WatchUi.loadResource(Rez.Strings.sync_finish_hint) as String;
-        dc.drawText(w / 2, dc.getHeight() - 40, Graphics.FONT_XTINY, finishHint, Graphics.TEXT_JUSTIFY_CENTER);
+        if (labelY + 18 < h) {
+            dc.drawText(w / 2, labelY, Graphics.FONT_TINY, _code, Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(w / 2, labelY + 16, Graphics.FONT_XTINY, _status, Graphics.TEXT_JUSTIFY_CENTER);
+        }
     }
 }
 
 class SyncDelegate extends WatchUi.BehaviorDelegate {
 
-    private var _view as SyncView;
-
     function initialize(view as SyncView) {
         BehaviorDelegate.initialize();
-        _view = view;
-    }
-
-    function onSelect() as Boolean {
-        _view.finishAndReturnHome();
-        return true;
     }
 
     function onBack() as Boolean {
-        _view.finishAndReturnHome();
+        WatchUi.popView(WatchUi.SLIDE_RIGHT);
         return true;
     }
 }

@@ -35,6 +35,13 @@ module EtaText {
         return WatchUi.loadResource(Rez.Strings.eta_unknown) as String;
     }
 
+    function directionLabel(direction as Number) as String {
+        if (direction == 0) {
+            return WatchUi.loadResource(Rez.Strings.direction_outbound) as String;
+        }
+        return WatchUi.loadResource(Rez.Strings.direction_inbound) as String;
+    }
+
     function filterSummary(routeFilter as Array<String>) as String {
         if (routeFilter == null || routeFilter.size() == 0) {
             return WatchUi.loadResource(Rez.Strings.all_routes) as String;
@@ -44,7 +51,7 @@ module EtaText {
             if (summary.length() > 0) {
                 summary += "、";
             }
-            summary += routeFilter[i] as String;
+            summary += displayFilterToken(routeFilter[i] as String);
         }
         if (routeFilter.size() > 3) {
             summary += "…";
@@ -52,10 +59,31 @@ module EtaText {
         return summary;
     }
 
+    function displayFilterToken(token as String) as String {
+        var colon = token.find(":");
+        if (colon != null && colon > 0) {
+            var uid = token.substring(0, colon);
+            if (uid != null && uid.length() > 0) {
+                return uid;
+            }
+        }
+        return token;
+    }
+
+    //! Match plain routeUid / routeName, or web `routeUid:direction` tokens.
     function matchesRouteFilter(
         filter as Array<String>,
         routeUid as String,
         routeName as String
+    ) as Boolean {
+        return matchesRouteFilterDir(filter, routeUid, routeName, null);
+    }
+
+    function matchesRouteFilterDir(
+        filter as Array<String>,
+        routeUid as String,
+        routeName as String,
+        dir as Number?
     ) as Boolean {
         if (filter == null || filter.size() == 0) {
             return true;
@@ -64,6 +92,19 @@ module EtaText {
             var token = filter[i] as String;
             if (token.equals(routeUid) || token.equals(routeName)) {
                 return true;
+            }
+            var colon = token.find(":");
+            if (colon != null && colon > 0) {
+                var uidPart = token.substring(0, colon);
+                if (uidPart != null && uidPart.equals(routeUid)) {
+                    if (dir == null) {
+                        return true;
+                    }
+                    var dirPart = token.substring(colon + 1, token.length());
+                    if (dirPart != null && dirPart.equals((dir as Number).toString())) {
+                        return true;
+                    }
+                }
             }
         }
         return false;

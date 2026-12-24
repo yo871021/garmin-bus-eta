@@ -13,13 +13,13 @@ class RouteStopsDelegate extends WatchUi.Menu2InputDelegate {
     function onSelect(item as MenuItem) as Void {
         var id = item.getId();
         if (id == BusEtaConstants.ID_REFRESH) {
-            _view.loadRoute();
+            _view.loadRoute(false);
             return;
         }
         if (id == BusEtaConstants.ID_SWITCH_DIR) {
             var dir = _view.direction() == 0 ? 1 : 0;
             _view.setDirection(dir);
-            _view.loadRoute();
+            _view.loadRoute(false);
         }
     }
 

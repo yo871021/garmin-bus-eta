@@ -13,7 +13,7 @@ class StopEtaDelegate extends WatchUi.Menu2InputDelegate {
     function onSelect(item as MenuItem) as Void {
         var id = item.getId();
         if (id == BusEtaConstants.ID_REFRESH) {
-            _menu.loadEta();
+            _menu.loadEta(false);
             return;
         }
         if (id == BusEtaConstants.ID_FILTER && _menu.hasFavorite()) {
