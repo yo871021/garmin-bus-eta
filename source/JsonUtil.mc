@@ -1,0 +1,119 @@
+import Toybox.Lang;
+
+module JsonUtil {
+
+    function asString(dict as Dictionary?, key as String) as String? {
+        if (dict == null) {
+            return null;
+        }
+        var v = dict.get(key);
+        if (v == null) {
+            return null;
+        }
+        return v as String;
+    }
+
+    function asNumber(dict as Dictionary?, key as String) as Number? {
+        if (dict == null) {
+            return null;
+        }
+        var v = dict.get(key);
+        if (v == null) {
+            return null;
+        }
+        if (v instanceof Number) {
+            return v as Number;
+        }
+        return null;
+    }
+
+    function asBool(dict as Dictionary?, key as String) as Boolean? {
+        if (dict == null) {
+            return null;
+        }
+        var v = dict.get(key);
+        if (v == null) {
+            return null;
+        }
+        if (v instanceof Boolean) {
+            return v as Boolean;
+        }
+        return null;
+    }
+
+    function asArray(data as Lang.Object?) as Array? {
+        if (data instanceof Array) {
+            return data as Array;
+        }
+        if (data instanceof Dictionary) {
+            var d = data as Dictionary;
+            var items = d.get("items");
+            if (items instanceof Array) {
+                return items as Array;
+            }
+            var fav = d.get("favorites");
+            if (fav instanceof Array) {
+                return fav as Array;
+            }
+            var favStops = d.get("favStops");
+            if (favStops instanceof Array) {
+                return favStops as Array;
+            }
+            var etas = d.get("etas");
+            if (etas instanceof Array) {
+                return etas as Array;
+            }
+            var stops = d.get("stops");
+            if (stops instanceof Array) {
+                return stops as Array;
+            }
+            var buses = d.get("buses");
+            if (buses instanceof Array) {
+                return buses as Array;
+            }
+            var routes = d.get("routes");
+            if (routes instanceof Array) {
+                return routes as Array;
+            }
+        }
+        return null;
+    }
+
+    function asDict(data as Lang.Object?) as Dictionary? {
+        if (data instanceof Dictionary) {
+            return data as Dictionary;
+        }
+        return null;
+    }
+
+    function readStringArray(dict as Dictionary?, keys as Array<String>) as Array<String> {
+        var out = [] as Array<String>;
+        for (var i = 0; i < keys.size(); i += 1) {
+            var key = keys[i] as String;
+            var raw = dict != null ? dict.get(key) : null;
+            if (raw instanceof Array) {
+                var arr = raw as Array;
+                for (var j = 0; j < arr.size(); j += 1) {
+                    var item = arr[j];
+                    if (item instanceof String) {
+                        out.add(item as String);
+                    }
+                }
+                return out;
+            }
+        }
+        return out;
+    }
+
+    function syncCodeFromResponse(data as Dictionary?) as String? {
+        var code = asString(data, "code");
+        if (code != null && code.length() > 0) {
+            return code;
+        }
+        return asString(data, "sessionCode");
+    }
+
+    function statusFromResponse(data as Dictionary?) as String? {
+        return asString(data, "status");
+    }
+}

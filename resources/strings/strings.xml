@@ -1,8 +1,39 @@
 <strings xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
-    <string id="AppName">bus-eta</string>
-
-    <string id="prompt">Click the menu button</string>
-
-    <string id="menu_label_1">Item 1</string>
-    <string id="menu_label_2">Item 2</string>
+    <string id="AppName">Bus ETA</string>
+    <string id="home_title">Favorites</string>
+    <string id="action_nearby">Nearby (GPS)</string>
+    <string id="action_search_route">Search route</string>
+    <string id="action_sync">Phone sync (6-digit)</string>
+    <string id="loading">Loading…</string>
+    <string id="refresh">Refresh</string>
+    <string id="filter_routes">Filter routes</string>
+    <string id="delete_favorite">Remove favorite</string>
+    <string id="add_favorite">Add to favorites</string>
+    <string id="error_network">Network error</string>
+    <string id="error_unauthorized">API access denied (401)</string>
+    <string id="no_favorites">No favorites yet</string>
+    <string id="all_routes">All routes</string>
+    <string id="gps_acquiring">Getting GPS…</string>
+    <string id="gps_failed">GPS unavailable</string>
+    <string id="no_nearby">No nearby stops</string>
+    <string id="search_hint">Enter route no.</string>
+    <string id="search_clear">Clear</string>
+    <string id="search_backspace">Del</string>
+    <string id="search_go">Search</string>
+    <string id="sync_instruction">Open the web app and enter this 6-digit code</string>
+    <string id="sync_check">Check sync</string>
+    <string id="sync_success">Sync complete</string>
+    <string id="sync_pending">Waiting for phone…</string>
+    <string id="direction_outbound">Outbound</string>
+    <string id="direction_inbound">Inbound</string>
+    <string id="switch_direction">Switch direction</string>
+    <string id="eta_arriving">Arriving</string>
+    <string id="eta_not_departed">Not departed</string>
+    <string id="eta_last_departed">Last bus gone</string>
+    <string id="eta_no_service">No service</string>
+    <string id="eta_unknown">—</string>
+    <string id="bus_marker">[BUS]</string>
+    <string id="menu_back">Back</string>
+    <string id="save">Save</string>
+    <string id="custom_name_prompt">Custom name</string>
 </strings>
