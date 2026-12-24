@@ -49,7 +49,22 @@ class StopEtaDelegate extends WatchUi.Menu2InputDelegate {
             if (dir == null) {
                 dir = 0;
             }
-            var routeView = new RouteStopsView(routeUid, routeName, dir);
+            var rowDest = JsonUtil.asString(row, "destination");
+            var departure = null as String or Null;
+            var destination = null as String or Null;
+            // ETA "destination" is the terminus of *this* direction.
+            if ((dir as Number) == 0) {
+                destination = rowDest;
+            } else {
+                departure = rowDest;
+            }
+            var routeView = new RouteStopsView(
+                routeUid,
+                routeName,
+                dir as Number,
+                departure,
+                destination
+            );
             WatchUi.pushView(routeView, new RouteStopsDelegate(routeView), WatchUi.SLIDE_LEFT);
         }
     }

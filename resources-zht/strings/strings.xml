@@ -33,6 +33,10 @@
     <string id="direction_outbound">去程</string>
     <string id="direction_inbound">回程</string>
     <string id="switch_direction">切換方向</string>
+    <string id="switch_direction_hint">切換去／回程</string>
+    <string id="toward_destination">往 $1$</string>
+    <string id="route_actions_title">路線操作</string>
+    <string id="sync_confirm_done">是否已完成設置？</string>
     <string id="eta_arriving">即將進站</string>
     <string id="eta_not_departed">未發車</string>
     <string id="eta_last_departed">末班已過</string>

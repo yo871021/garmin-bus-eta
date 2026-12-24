@@ -6,7 +6,8 @@
         name="@Strings.AppName"
         entry="bus_etaApp"
         launcherIcon="@Drawables.LauncherIcon"
-        minApiLevel="4.2.0">
+        minApiLevel="4.2.0"
+        version="0.2.4">
         <iq:products>
             <iq:product id="descentmk343mm"/>
             <iq:product id="descentmk351mm"/>

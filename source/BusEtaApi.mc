@@ -54,10 +54,27 @@ class BusEtaApi {
         );
     }
 
+    //! Watch heartbeat: ?client=watch refreshes watchLastSeenAt on the backend.
     function fetchSyncSession(code as String, callback as ApiCallback) as Void {
         beginRequest(callback);
         var url = BusEtaConstants.API_BASE + "/api/v1/sync/sessions/" + code;
-        Communications.makeWebRequest(url, {}, _jsonGetOptions, method(:onResponse));
+        var params = { "client" => "watch" } as Dictionary;
+        Communications.makeWebRequest(url, params, _jsonGetOptions, method(:onResponse));
+    }
+
+    //! Watch leaving QR setup — marks session CLOSED so the web UI shows 已斷線.
+    function closeSyncSession(code as String, callback as ApiCallback) as Void {
+        beginRequest(callback);
+        var url = BusEtaConstants.API_BASE + "/api/v1/sync/sessions/" + code;
+        Communications.makeWebRequest(
+            url,
+            {},
+            {
+                :method => Communications.HTTP_REQUEST_METHOD_DELETE,
+                :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON,
+            },
+            method(:onResponse)
+        );
     }
 
     private function beginRequest(callback as ApiCallback) as Void {

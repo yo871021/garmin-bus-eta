@@ -2,21 +2,22 @@
 
 Garmin Connect IQ 手錶應用程式，連線至公開的 [bus-eta-api](https://bus-eta-api.kindisland-73c7bf0e.eastasia.azurecontainerapps.io)，在 **Garmin Descent Mk3**（`descentmk343mm` / `descentmk351mm`）上查詢公車到站、常用站牌／車次與附近站牌。
 
-## 功能摘要（v0.2.3）
+## 功能摘要（v0.2.4）
 
 主選單固定 4 項：
 
 1. **常用站牌** — 收藏站牌清單 → 站牌 ETA（重新整理／篩選路線／刪除收藏）
-2. **常用車次** — 同步下來的常用路線 → 路線站序（車輛標記、車牌、ETA、切換方向）
+2. **常用車次** — 同步下來的常用路線 → 路線站序（車輛標記、車牌、ETA）；**START** 開啟「路線操作」（切換方向／重新整理）
 3. **附近站牌** — GPS 定位後列出 500m 內站牌 → 站牌 ETA（可加入常用）
-4. **設置** — 建立同步 session，顯示伺服器計算的 **QR Code**（`qrRows`；每 4 秒輪詢；返回結束）
+4. **設置** — 建立同步 session，顯示伺服器計算的 **QR Code**（`qrRows`；每 4 秒輪詢並帶 `?client=watch` 心跳；返回時確認後 `DELETE` 關閉）
 
 其他：
 
-- 前景自動重新整理：站牌 ETA／路線站序每 **20 秒**（僅 `onShow` 啟動、`onHide` 停止）
+- 前景自動重新整理：站牌 ETA／路線站序每 **10 秒**（僅 `onShow` 啟動、`onHide` 停止）
 - 路線篩選相容 web 的 `routeUid:direction`（例如 `TPE16111:0`）
-- 路線站序標題與「切換方向」顯示目前 **去程／回程**
+- 路線操作「切換方向」副標優先顯示 **往 XX**（無終點時退回「切換去／回程」）
 - QR 在 API 端編碼；手錶只繪製 `qrRows`（無 on-device QR 數學，避免 Descent Mk3 `IQ!`）
+- 離開 QR 設置頁：確認「是否已完成設置？」→ ✅ `DELETE /api/v1/sync/sessions/{code}`（後端 `CLOSED`）
 
 ## 專案結構
 
@@ -80,7 +81,8 @@ python3 tools/verify_v02.py
 - 伺服器風格 `qrRows`（`'1'`/`'0'`）繪製後可被解碼回同步 URL
 - 純整數 `QrLayout` 在 390×390／454×454 圓螢幕內（含 quiet zone）且 OpenCV 圓遮罩解碼成功
 - `routeUid:direction` 篩選邏輯
-- 字串／圖示／主選單與 20 秒自動重新整理接線（含已移除 on-device `QrEncoder`）
+- 字串／圖示／主選單與 10 秒自動重新整理接線（含已移除 on-device `QrEncoder`）
+- QR 離開確認（`CONFIRM_YES` → `DELETE`）、同步輪詢 `client=watch` 心跳
 
 ## API 後端
 
@@ -96,7 +98,8 @@ python3 tools/verify_v02.py
 | GET | `/api/v1/stops/nearby?lat&lon&radius=500` | 附近站牌 |
 | GET | `/api/v1/routes/uid/{routeUid}/eta?direction=` | 路線站序 |
 | POST | `/api/v1/sync/sessions` | 建立同步碼（回傳 `code` + 可選 `qrSize`/`qrRows`） |
-| GET | `/api/v1/sync/sessions/{code}` | 拉取收藏 |
+| GET | `/api/v1/sync/sessions/{code}?client=watch` | 拉取收藏（手錶心跳，刷新 `watchLastSeenAt`） |
+| DELETE | `/api/v1/sync/sessions/{code}` | 手錶離開設置頁時關閉 session（`CLOSED`） |
 
 `POST /api/v1/sync/sessions` 的 `qrRows` 為 `qrSize` 條字串，每條長度 `qrSize`，`'1'`＝深色模組、`'0'`＝淺色（不含 quiet zone；手錶端加 `QR_QUIET_ZONE = 4`）。若欄位缺失或無效，畫面改顯示 6 碼同步碼，不會崩潰。
 
