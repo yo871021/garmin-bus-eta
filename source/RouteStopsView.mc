@@ -63,6 +63,14 @@ class RouteStopsView extends WatchUi.Menu2 {
         _direction = direction;
     }
 
+    //! Terminus of the *current* direction (dir 0 → destination, dir 1 → departure).
+    function currentDirectionDest() as String or Null {
+        if (_direction == 0) {
+            return _destination;
+        }
+        return _departure;
+    }
+
     //! Destination of the *other* direction (for "往 XX" switch subtitle).
     function otherDirectionDest() as String or Null {
         if (_direction == 0) {
@@ -72,16 +80,29 @@ class RouteStopsView extends WatchUi.Menu2 {
     }
 
     function switchDirectionSubtitle() as String {
-        var other = otherDirectionDest();
-        if (other != null && other.length() > 0) {
-            var template = WatchUi.loadResource(Rez.Strings.toward_destination) as String;
-            return Lang.format(template, [other]);
+        var toward = towardLabel(otherDirectionDest());
+        if (toward != null) {
+            return toward;
         }
         return WatchUi.loadResource(Rez.Strings.switch_direction_hint) as String;
     }
 
+    //! Title: `路線名 · 往XX (去程/回程)` when terminus known; else `路線名 · 去程/回程`.
     private function titled() as String {
-        return _routeName + " · " + EtaText.directionLabel(_direction);
+        var dirLabel = EtaText.directionLabel(_direction);
+        var toward = towardLabel(currentDirectionDest());
+        if (toward != null) {
+            return _routeName + " · " + toward + " (" + dirLabel + ")";
+        }
+        return _routeName + " · " + dirLabel;
+    }
+
+    private function towardLabel(dest as String or Null) as String or Null {
+        if (dest != null && dest.length() > 0) {
+            var template = WatchUi.loadResource(Rez.Strings.toward_destination) as String;
+            return Lang.format(template, [dest]);
+        }
+        return null;
     }
 
     //! Manual START refresh / direction switch: fire now and reset backoff to base.
