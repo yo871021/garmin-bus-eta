@@ -549,6 +549,42 @@ def test_constants_and_strings() -> None:
     assert "route_actions_title" in route_delegate
     assert "ID_SWITCH_DIR" in route_delegate and "ID_REFRESH" in route_delegate
     assert "AUTO_REFRESH_MS" in stop_eta and "AUTO_REFRESH_MS" in route_stops
+    # Route stops title: 路線名 · 往XX (去程/回程); fallback 路線名 · 去程/回程.
+    titled_fn = re.search(
+        r"function titled\(\) as String \{.*?^    \}",
+        route_stops,
+        re.S | re.M,
+    )
+    assert titled_fn is not None, "RouteStopsView.titled not found"
+    assert "towardLabel" in titled_fn.group(0)
+    assert "currentDirectionDest" in titled_fn.group(0) or "towardLabel(currentDirectionDest()" in route_stops
+    assert "directionLabel" in titled_fn.group(0), (
+        "titled must include directionLabel (去程/回程)"
+    )
+    assert '" (" + dirLabel + ")"' in titled_fn.group(0) or (
+        '" ("' in titled_fn.group(0) and "dirLabel" in titled_fn.group(0)
+    ), "titled must append (去程/回程) when terminus known"
+    assert "toward_destination" in route_stops
+    assert "function currentDirectionDest" in route_stops
+    assert "setTitle(titled())" in route_stops
+    apply_route = re.search(
+        r"function applyRouteEta\(.*?^    \}",
+        route_stops,
+        re.S | re.M,
+    )
+    assert apply_route is not None, "applyRouteEta not found"
+    assert "setTitle(titled())" in apply_route.group(0), (
+        "title must refresh when route response arrives"
+    )
+    load_route = re.search(
+        r"function loadRoute\(.*?^    \}",
+        route_stops,
+        re.S | re.M,
+    )
+    assert load_route is not None, "loadRoute not found"
+    assert "setTitle(titled())" in load_route.group(0), (
+        "title must refresh on load / direction switch"
+    )
     # Route ETA: PollBackoff one-shot after response; manual refresh resets.
     assert "PollBackoff" in route_stops
     assert "refreshNow" in route_stops
